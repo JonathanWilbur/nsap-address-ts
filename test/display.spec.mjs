@@ -170,4 +170,19 @@ describe("X213NetworkAddress.toString()", () => {
         assert.equal(urlWithUnderscore.toString(), urlWithUnderscore.toNSString());
         assert.equal(urlWithUnderscore.toRfc1278String(), urlWithUnderscore.toNSString());
     });
+
+    it("should preserve leading zeroes when displaying fixed-length IDIs", () => {
+        const cases = [
+            "DCC+056+d1234",
+            "DCC+000+d1234",
+            "ICD+0060+d1234",
+            "ICP+0001+d1234",
+            "IND+001234+d5678",
+        ];
+        for (const input of cases) {
+            const addr = X213NetworkAddress.fromString(input);
+            assert.notEqual(typeof addr, "string", `Error was ${addr}`);
+            assert.equal(addr.toString(), input, `Mismatch for ${input}`);
+        }
+    });
 });

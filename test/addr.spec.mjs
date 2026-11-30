@@ -290,4 +290,20 @@ describe("X213NetworkAddress", () => {
             assert.equal(get_nsap_address_schema(afi), undefined, `Expected undefined for AFI ${afi}`);
         }
     });
+
+    it("idiDigits() should preserve leading zeroes for fixed-length IDIs", () => {
+        const cases = [
+            ["DCC+056+d1234", [0, 5, 6]],
+            ["DCC+000+d1234", [0, 0, 0]],
+            ["ICD+0060+d1234", [0, 0, 6, 0]],
+            ["ICP+0001+d1234", [0, 0, 0, 1]],
+            ["IND+001234+d5678", [0, 0, 1, 2, 3, 4]],
+            ["URL+0001+https://example.com", [0, 0, 0, 1]],
+        ];
+        for (const [input, expected] of cases) {
+            const addr = X213NetworkAddress.fromString(input);
+            assert.notEqual(typeof addr, "string", `Error was ${addr}`);
+            assert.deepEqual(Array.from(addr.idiDigits()), expected, `Mismatch for ${input}`);
+        }
+    });
 });

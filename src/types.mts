@@ -284,6 +284,7 @@ export class X213NetworkAddress {
             false,
             leading_0_sig,
             is_dsp_decimal && odd_len_idi,
+            !addr_type_info.idi_len_exact,
         );
     }
 
