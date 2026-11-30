@@ -182,7 +182,7 @@ export function fmt_naddr(
     }
     out += "+";
     const idi_len = info.max_idi_len_digits;
-    const idi_len_in_bytes = idi_len >> 1;
+    const idi_len_in_bytes = (idi_len >> 1) + (idi_len % 2);
     if (info.dsp_syntax === "decimal") {
         const dsp_digits = naddr.dspDigits();
         if (!dsp_digits) {

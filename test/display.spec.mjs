@@ -114,4 +114,17 @@ describe("X213NetworkAddress.toString()", () => {
         const ldap = X213NetworkAddress.fromSocketAddress(0x11, [10, 0, 0, 6], 389);
         assert.equal(ldap.toString(), "TELEX+00728722+RFC-1006+11+10.0.0.6+389");
     });
+
+    it("should display binary DSPs correctly for odd-length IDIs (DCC and ISDN)", () => {
+        const cases = [
+            "DCC+840+x0824",
+            "ISDN+123456789012345+xAABB",
+            "ISDN+012345678901234+xAABB",
+        ];
+        for (const input of cases) {
+            const addr = X213NetworkAddress.fromString(input);
+            assert.notEqual(typeof addr, "string", `Error was ${addr}`);
+            assert.equal(addr.toString(), input, `Mismatch for ${input}`);
+        }
+    });
 });
