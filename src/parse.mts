@@ -94,6 +94,9 @@ function decode_idp_only(s: string): X213NetworkAddress | NSAPAddressParseError 
         return "unrecognized_afi";
     }
     const idi_len_digits = schema.max_idi_len_digits;
+    if ((s.length - 2) > idi_len_digits) {
+        return "malformed";
+    }
     const bcd_buf = new BCDBuffer();
     bcd_buf.push_byte(afi);
     const idi_pad = schema.leading_zeroes_in_idi ? 1 : 0;
@@ -209,10 +212,14 @@ function parse_ns_dsp(ns: string): ParseResult {
 }
 
 function parse_decimal_dsp(bcd_buf: BCDBuffer, dsp: string): ParseResult {
-    if (!/^[0-9]+$/.test(dsp.slice(1))) {
+    const digits = dsp.slice(1);
+    if (!/^[0-9]+$/.test(digits)) {
         return "malformed";
     }
-    bcd_buf.push_str(dsp.slice(1));
+    if ((bcd_buf.i + digits.length) > (bcd_buf.bytes.length * 2)) {
+        return "malformed";
+    }
+    bcd_buf.push_str(digits);
     if ((bcd_buf.i % 2) > 0) {
         bcd_buf.push_nybble(0x0F);
     }
@@ -256,6 +263,9 @@ function parse_idp_and_dsp(idp: string, dsp: string, syntax: DSPSyntax): ParseRe
         return "unrecognized_afi";
     }
     const idi_len_digits: number = schema.max_idi_len_digits;
+    if ((idp.length - 2) > idi_len_digits) {
+        return "malformed";
+    }
     if ((idi_len_digits % 2) > 0 && syntax == "decimal"){
         /* In the encoding specified in ITU-T Rec. X.213, Section A.7, it
         is not clear how to encode decimal DSPs when the first digit
@@ -314,7 +324,6 @@ function parse_rfc_1006_dsp(
     if (prefix.length != 2 || !/^[0-9]+$/.test(prefix)) {
         return "malformed";
     }
-    bcd_buf.push_str(prefix);
     const ip = parse_ipv4(ipstr);
     if (!ip) {
         return "malformed";
@@ -340,6 +349,16 @@ function parse_rfc_1006_dsp(
     if (tset && (tset < 0 || tset > 65535)) {
         return "malformed";
     }
+    const needed_nybbles = (
+        prefix.length
+        + 12
+        + (typeof port === "number" ? 5 : 0)
+        + (typeof tset === "number" ? 5 : 0)
+    );
+    if ((bcd_buf.i + needed_nybbles) > (bcd_buf.bytes.length * 2)) {
+        return "malformed";
+    }
+    bcd_buf.push_str(prefix);
     ip
         .map((o) => u8_to_decimal_bytes(o))
         .forEach((dec_oct) => bcd_buf.push_ascii_bytes(dec_oct));
@@ -365,23 +384,24 @@ function parse_x25_dsp(
     if (!/^[0-9]+$/.test(prefix) || !/^[0-9]+$/.test(dte)) {
         return "malformed";
     }
-    bcd_buf.push_str(prefix);
+    let type_digit: number;
     switch (cudf_or_pid) {
         case("PID"): {
-            bcd_buf.push_digit_u8(0x31);
+            type_digit = 0x31;
             break;
         }
         case("CUDF"): {
-            bcd_buf.push_digit_u8(0x32);
+            type_digit = 0x32;
             break;
         }
         default: {
             if (typeof cudf_or_pid === "string") {
                 return "malformed"; // Any other string is invalid.
             }
-            bcd_buf.push_digit_u8(0x30); // DTE-only
+            type_digit = 0x30; // DTE-only
         }
     };
+    let cudf_or_pid_bytes: Uint8Array | undefined;
     if (typeof cudf_or_pid_hex === "string") {
         const hexstr = cudf_or_pid_hex;
         if ((hexstr.length % 2) > 0 || hexstr.length > 14) {
@@ -389,10 +409,24 @@ function parse_x25_dsp(
             // 7-byte long CUDF/PID fits in an NSAP addr.
             return "malformed";
         }
-        const cudf_or_pid_bytes = fromHex(hexstr);
-        if (!cudf_or_pid_bytes) {
+        const decoded = fromHex(hexstr);
+        if (!decoded) {
             return "malformed";
         }
+        cudf_or_pid_bytes = decoded;
+    }
+    const needed_nybbles = (
+        prefix.length
+        + 1
+        + (cudf_or_pid_bytes ? (1 + (cudf_or_pid_bytes.length * 3)) : 0)
+        + dte.length
+    );
+    if ((bcd_buf.i + needed_nybbles) > (bcd_buf.bytes.length * 2)) {
+        return "malformed";
+    }
+    bcd_buf.push_str(prefix);
+    bcd_buf.push_digit_u8(type_digit);
+    if (cudf_or_pid_bytes) {
         // This is the CUDF/PID length field
         bcd_buf.push_digit_u8(cudf_or_pid_bytes.length + 0x30);
         // Then the CUDF/PID itself
@@ -400,10 +434,6 @@ function parse_x25_dsp(
             const b_dec = u8_to_decimal_bytes(b);
             bcd_buf.push_ascii_bytes(b_dec);
         }
-    }
-    let dte_len_bytes = (dte.length >> 1) + (dte.length % 2);
-    if (bcd_buf.len_in_bytes() + dte_len_bytes > 20) {
-        return "malformed";
     }
     bcd_buf.push_str(dte);
     return new X213NetworkAddress(bcd_buf.as_ref());
@@ -452,6 +482,9 @@ function parse_ecma117_decimal_dsp(
         || !/^[0-9]*$/.test(d2)
         || !/^[0-9]+$/.test(d3)
     ) {
+        return "malformed";
+    }
+    if ((bcd_buf.i + d1.length + d2.length + d3.length) > (bcd_buf.bytes.length * 2)) {
         return "malformed";
     }
     bcd_buf.push_str(d1);

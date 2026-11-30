@@ -69,21 +69,20 @@ export class BCDBuffer {
      * octets.
      */
     public push_nybble(n: number) {
-        let byte_index = this.i >> 1;
-        if (typeof this.bytes[byte_index] === "undefined") {
+        if (this.i >= (this.bytes.length * 2)) {
             throw new Error("BCD buffer is full");
         }
+        const byte_index = this.i >> 1;
         if ((this.i % 2) > 0) {
             // least significant nybble
             // TODO: Review this addition in my Rust equivalent. Why didn't I have to do this there?
             // I have more unit tests for this here, so consider adding these to the Rust equivalent.
-            this.bytes[byte_index] &= 0xF0;
-            this.bytes[byte_index] |= n;
+            this.bytes[byte_index]! &= 0xF0;
+            this.bytes[byte_index]! |= n;
         } else {
             this.bytes[byte_index] = ((n << 4) | 0x0F);
         }
         this.i += 1;
-        this.i = Math.min(39, this.i);
     }
 
     /**
@@ -95,7 +94,10 @@ export class BCDBuffer {
      * to push `0x34`, the BCD buffer will then contain `012034`.
      */
     public push_byte(byte: number) {
-        let byte_index = this.len_in_bytes();
+        const byte_index = this.len_in_bytes();
+        if (byte_index >= this.bytes.length) {
+            throw new Error("BCD buffer is full");
+        }
         this.bytes[byte_index] = byte;
         if (
             ((this.i % 2) > 0)
@@ -104,7 +106,6 @@ export class BCDBuffer {
             this.bytes[byte_index - 1]! &= 0xF0;
         }
         this.i += ((this.i % 2) > 0) ? 3 : 2;
-        this.i = Math.min(39, this.i);
     }
 
     /** Get the length of the BCD in bytes. */

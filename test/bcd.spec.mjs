@@ -71,4 +71,35 @@ describe("BCDBuffer", () => {
         const digits = Array.from(bcd.iter_digits());
         assert.deepEqual(digits, [9, 7, 5, 3, 1]);
     });
+
+    it("should preserve the 40th nybble and throw on 41st nybble", () => {
+        const bcd = new BCDBuffer();
+        bcd.push_str("1234567890".repeat(4));
+        assert.equal(bcd.i, 40);
+        assert.equal(bcd.len_in_bytes(), 20);
+        assert.equal(bcd.as_ref()[19], 0x90);
+        assert.throws(() => bcd.push_nybble(5), /BCD buffer is full/);
+        assert.equal(bcd.as_ref()[19], 0x90);
+    });
+
+    it("should push 20 bytes and throw on 21st byte without corrupting the last byte", () => {
+        const bcd = new BCDBuffer();
+        for (let b = 0; b < 20; b++) {
+            bcd.push_byte(0x10 + b);
+        }
+        assert.equal(bcd.i, 40);
+        assert.equal(bcd.len_in_bytes(), 20);
+        assert.equal(bcd.as_ref()[19], 0x23);
+        assert.throws(() => bcd.push_byte(0xFF), /BCD buffer is full/);
+        assert.equal(bcd.as_ref()[19], 0x23);
+    });
+
+    it("should throw from push_byte when only one nybble remains without corrupting the last byte", () => {
+        const bcd = new BCDBuffer();
+        bcd.push_str("1".repeat(39));
+        assert.equal(bcd.i, 39);
+        assert.equal(bcd.as_ref()[19], 0x1F);
+        assert.throws(() => bcd.push_byte(0xAA), /BCD buffer is full/);
+        assert.equal(bcd.as_ref()[19], 0x1F);
+    });
 });

@@ -250,4 +250,36 @@ describe("parsing", () => {
             assert.equal(X213NetworkAddress.fromString(input), "malformed", `Expected malformed for ${input}`);
         }
     });
+
+    it("should preserve the 40th nybble in a maximum-length 20-byte decimal NSAP", () => {
+        const input = "LOCAL++d12345678901234567890123456789012345678";
+        const addr = X213NetworkAddress.fromString(input);
+        assert.notEqual(typeof addr, "string", `Error was ${addr}`);
+        assert.equal(addr.bytes.length, 20);
+        assert.equal(addr.bytes[19], 0x78);
+        assert.equal(addr.toString(), input);
+    });
+
+    it("should reject overlong decimal NSAP inputs instead of truncating or throwing", () => {
+        const overlongInputs = [
+            "LOCAL++d" + "1".repeat(39),
+            "LOCAL++d" + "1".repeat(100),
+            "ISDN+123456789012345+RFC-1006+03+10.0.0.6+80+1",
+            "TELEX+00728722+X.25(80)+02+" + "1".repeat(28),
+            "ISDN+123456789012345+X.25(80)+02+1+CUDF+01020304050607",
+            "38" + "1".repeat(50),
+            "36" + "1".repeat(50) + "+0102",
+        ];
+        for (const input of overlongInputs) {
+            assert.equal(X213NetworkAddress.fromString(input), "malformed", `Expected malformed for ${input}`);
+        }
+    });
+
+    it("should accept a valid 20-byte X.25(80) address with odd-length DTE", () => {
+        const dte = "123456789012345678901234567";
+        const addr = X213NetworkAddress.fromString(`TELEX+00728722+X.25(80)+02+${dte}`);
+        assert.notEqual(typeof addr, "string", `Error was ${addr}`);
+        assert.equal(addr.bytes.length, 20);
+        assert.equal(addr.bytes[19], 0x67);
+    });
 });
