@@ -78,4 +78,18 @@ describe("X213NetworkAddress.toString()", () => {
         const result = naddr.toString();
         assert.equal(result, "IP4+192.168.1.100");
     });
+
+    it("should preserve leading zeroes when displaying decimal DSPs", () => {
+        const cases = [
+            ["X121+234219200300+d000123", "X121+234219200300+d000123"],
+            ["DCC+840+d0012", "DCC+840+d0012"],
+            ["LOCAL++d0000", "LOCAL++d0000"],
+            ["TELEX+00728722+X.25(80)+02+123", "TELEX+00728722+d020123"],
+        ];
+        for (const [input, expected] of cases) {
+            const addr = X213NetworkAddress.fromString(input);
+            assert.notEqual(typeof addr, "string", `Error was ${addr}`);
+            assert.equal(addr.toString(), expected, `Mismatch for ${input}`);
+        }
+    });
 });

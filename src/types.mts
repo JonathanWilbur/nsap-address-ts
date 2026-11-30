@@ -315,8 +315,9 @@ export class X213NetworkAddress {
         const bcd_buf = new BCDBuffer(dsp);
         return bcd_buf.iter_digits(
             start_on_lsn,
-            false, // No leading zeroes supported in DSPs
+            false, // Unused when processing_leading_digits is false
             false, // Only ignore the last nybble if it is 0x0F
+            false, // Leading zeroes are significant in decimal DSPs
         );
     }
 

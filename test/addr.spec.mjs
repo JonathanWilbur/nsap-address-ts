@@ -200,4 +200,18 @@ describe("X213NetworkAddress", () => {
         assert.deepEqual(idi_digits, [8, 4, 0]);
         assert.deepEqual(dsp_digits, [1, 2, 3, 4]);
     });
+
+    it("dspDigits() should preserve leading zeroes in decimal DSPs", () => {
+        const cases = [
+            ["X121+234219200300+d000123", [0, 0, 0, 1, 2, 3]],
+            ["DCC+840+d0012", [0, 0, 1, 2]],
+            ["LOCAL++d0000", [0, 0, 0, 0]],
+            ["TELEX+00728722+X.25(80)+02+123", [0, 2, 0, 1, 2, 3]],
+        ];
+        for (const [input, expected] of cases) {
+            const addr = X213NetworkAddress.fromString(input);
+            assert.notEqual(typeof addr, "string", `Error was ${addr}`);
+            assert.deepEqual(Array.from(addr.dspDigits()), expected, `Mismatch for ${input}`);
+        }
+    });
 });
