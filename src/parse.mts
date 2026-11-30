@@ -536,6 +536,9 @@ export function parse_nsap(s: string, only_standard: boolean = false): ParseResu
         return decode_idp_only(first_part);
     }
     if (first_part == "NS") {
+        if (parts.length !== 2) {
+            return "malformed";
+        }
         return parse_ns_dsp(second_part);
     }
     if ((first_part == AFI_STR_URL) && !only_standard) {
@@ -550,7 +553,7 @@ export function parse_nsap(s: string, only_standard: boolean = false): ParseResu
         return parse_url(second_part, url);
     }
     if (first_part == IPV6_STR && !only_standard) {
-        if (third_part) {
+        if (parts.length !== 2) {
             return "malformed";
         }
         /* I have decided not to support decoding this non-standard IPv6
@@ -561,7 +564,7 @@ export function parse_nsap(s: string, only_standard: boolean = false): ParseResu
         return "unrecognized_syntax";
     }
     if (first_part == IPV4_STR && !only_standard) {
-        if (third_part) {
+        if (parts.length !== 2) {
             return "malformed";
         }
         const ip = parse_ipv4(second_part);
@@ -595,7 +598,7 @@ export function parse_nsap(s: string, only_standard: boolean = false): ParseResu
     const maybe_afi = naddr_str_to_afi(first_part, second_part.startsWith("0"), syntax);
     if (!maybe_afi) {
         // Otherwise, assume it is <idp> "+" <hexstring>
-        if (third_part) {
+        if (parts.length !== 2) {
             return "malformed";
         }
         return parse_idp_and_dsp(first_part, second_part);
@@ -625,7 +628,10 @@ export function parse_nsap(s: string, only_standard: boolean = false): ParseResu
     if ((syntax != "decimal") && ((idi_len_digits % 2) > 0)) {
         bcd_buf.push_nybble(0x0F);
     }
-    if (!third_part) {
+    if (typeof third_part === "undefined") {
+        if (bcd_buf.len_in_bytes() < 2) {
+            return "malformed";
+        }
         return new X213NetworkAddress(bcd_buf.as_ref());
     }
     if (third_part.length < 2) {
@@ -641,8 +647,7 @@ export function parse_nsap(s: string, only_standard: boolean = false): ParseResu
         }
         const port = rest_parts.shift();
         const tset = rest_parts.shift();
-        const invalid_part = rest_parts.shift(); // Should not exist
-        if (invalid_part) {
+        if (rest_parts.length > 0) {
             return "malformed";
         }
         return parse_rfc_1006_dsp(bcd_buf, prefix, ip, port, tset);
@@ -653,12 +658,11 @@ export function parse_nsap(s: string, only_standard: boolean = false): ParseResu
         const dte = rest_parts.shift();
         const cudf_of_pid = rest_parts.shift();
         const cudf_of_pid_hex = rest_parts.shift();
-        const invalid_part = rest_parts.shift(); // Should not exist
         if (
             !prefix
             || !dte
-            || invalid_part
-            || (cudf_of_pid && !cudf_of_pid_hex)
+            || (rest_parts.length > 0)
+            || (typeof cudf_of_pid === "string" && !cudf_of_pid_hex)
         ) {
             return "malformed";
         }
@@ -669,8 +673,7 @@ export function parse_nsap(s: string, only_standard: boolean = false): ParseResu
         const d1 = rest_parts.shift();
         const d2 = rest_parts.shift();
         const d3 = rest_parts.shift();
-        const d4 = rest_parts.shift(); // Should not exist
-        if (!d1 || !d2 || !d3 || d4) {
+        if (!d1 || !d2 || !d3 || (rest_parts.length > 0)) {
             return "malformed";
         }
         return parse_ecma117_binary_dsp(bcd_buf, d1, d2, d3);
@@ -680,8 +683,7 @@ export function parse_nsap(s: string, only_standard: boolean = false): ParseResu
         const d1 = rest_parts.shift();
         const d2 = rest_parts.shift();
         const d3 = rest_parts.shift();
-        const d4 = rest_parts.shift(); // Should not exist
-        if (!d1 || !d2 || !d3 || d4) {
+        if (!d1 || !d2 || !d3 || (rest_parts.length > 0)) {
             return "malformed";
         }
         return parse_ecma117_decimal_dsp(bcd_buf, d1, d2, d3);

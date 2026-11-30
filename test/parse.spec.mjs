@@ -324,4 +324,32 @@ describe("parsing", () => {
             assert.equal(X213NetworkAddress.fromString(input), "malformed", `Expected malformed for ${input}`);
         }
     });
+
+    it("should reject trailing '+' and '++garbage' across all syntaxes and reject LOCAL++", () => {
+        const smuggledInputs = [
+            "NS+a433bb93c1+",
+            "NS+a433bb93c1+garbage",
+            "IP4+192.168.1.100+",
+            "IP4+192.168.1.100++garbage",
+            "IP6+1122:3344:5566:7788:99AA:BBCC:DDEE:FF00+",
+            "IP6+1122:3344:5566:7788:99AA:BBCC:DDEE:FF00++garbage",
+            "36234219200300+123456+",
+            "36234219200300+123456++garbage",
+            "X121+234219200300+",
+            "X121+234219200300++garbage",
+            "LOCAL++",
+            "TELEX+00728722+RFC-1006+03+10.0.0.6+9+2+",
+            "TELEX+00728722+RFC-1006+03+10.0.0.6+9+2++garbage",
+            "TELEX+00728722+X.25(80)+02+123+",
+            "TELEX+00728722+X.25(80)+02+123+PID+8927+",
+            "TELEX+00728722+X.25(80)+02+123+PID+8927++garbage",
+            "DCC+840+ECMA-117-Binary+dead+deadbeefcafe+ab+",
+            "DCC+840+ECMA-117-Binary+dead+deadbeefcafe+ab++garbage",
+            "PSTN+8881235050+ECMA-117-Decimal+65535+35492+128+",
+            "PSTN+8881235050+ECMA-117-Decimal+65535+35492+128++garbage",
+        ];
+        for (const input of smuggledInputs) {
+            assert.equal(X213NetworkAddress.fromString(input), "malformed", `Expected malformed for ${input}`);
+        }
+    });
 });
