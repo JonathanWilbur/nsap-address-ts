@@ -9,7 +9,7 @@ import {
     AFI_LOCAL_DEC, AFI_LOCAL_ISO_IEC_646, AFI_LOCAL_NATIONAL, AFI_URL,
     AFI_X121_BIN_LEADING_NON_ZERO, AFI_X121_BIN_LEADING_ZERO, AFI_X121_DEC_LEADING_NON_ZERO,
     AFI_X121_DEC_LEADING_ZERO, ECMA_117_BINARY_STR, IETF_RFC_1006_PREFIX_STR,
-    get_nsap_address_schema,
+    get_nsap_address_schema, MAX_ISO_IEC_646_LEN_LOCAL,
     AFI_IANA_ICP_BIN, AFI_IANA_ICP_DEC, AFI_ITU_T_IND_BIN, AFI_ITU_T_IND_DEC, AFI_STR_URL,
     IPV4_STR, IPV6_STR,
     AFI_STR_X121, AFI_STR_DCC, AFI_STR_TELEX, AFI_STR_PSTN, AFI_STR_ISDN, AFI_STR_ICD, AFI_STR_ICP, AFI_STR_IND, AFI_STR_LOCAL,
@@ -271,12 +271,13 @@ function parse_hexadecimal_dsp(idp: BCDBuffer, dsp: string): ParseResult {
 }
 
 function parse_textual_dsp(idp: BCDBuffer, dsp: string): ParseResult {
-    if (!/^[0-9a-zA-Z+-.]+$/.test(dsp)) {
+    const text = dsp.slice(1);
+    if (text.length > MAX_ISO_IEC_646_LEN_LOCAL || !/^[0-9a-zA-Z+.-]+$/.test(text)) {
         return "malformed";
     }
     const out = new Uint8Array([
         ...idp.as_ref(),
-        ...Array.from(dsp.slice(1))
+        ...Array.from(text)
             .map((c) => char_to_local_iso_iec_646_byte(c.charCodeAt(0))!),
     ]);
     return new X213NetworkAddress(out);
@@ -669,6 +670,10 @@ export function parse_nsap(s: string, only_standard: boolean = false): ParseResu
         }
         return new X213NetworkAddress(bcd_buf.as_ref());
     }
+    if (syntax === "iso646") {
+        // '+' is part of RFC 1278's <otherstring>, not a field separator here.
+        return parse_textual_dsp(bcd_buf, [third_part, ...rest_parts].join("+"));
+    }
     if (third_part.length < 2) {
         // Cannot be empty and must have a discriminator (e.g. 'd')
         return "malformed";
@@ -729,7 +734,6 @@ export function parse_nsap(s: string, only_standard: boolean = false): ParseResu
     switch (third_part[0]) {
         case ('d'): return parse_decimal_dsp(bcd_buf, third_part);
         case ('x'): return parse_hexadecimal_dsp(bcd_buf, third_part);
-        case ('l'): return parse_textual_dsp(bcd_buf, third_part);
         default: return "unrecognized_syntax";
     }
 }

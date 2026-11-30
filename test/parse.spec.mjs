@@ -114,6 +114,49 @@ describe("parsing", () => {
         assert.deepEqual(addr.bytes, new Uint8Array([0x50, 0x65, 0x83, 0x68, 0x70]));
     });
 
+    it("should preserve plus signs in local textual DSPs", () => {
+        const cases = [
+            "LOCAL++l+",       // The entire DSP is one plus sign.
+            "LOCAL++l+a",      // Leading plus sign.
+            "LOCAL++la+b",     // Plus sign between characters.
+            "LOCAL++la++b+",   // Repeated and trailing plus signs.
+            "LOCAL++lA-1.2",   // Other RFC 1278 punctuation.
+        ];
+        for (const input of cases) {
+            const addr = X213NetworkAddress.fromString(input);
+            assert.notEqual(typeof addr, "string", `Error for ${input}: ${addr}`);
+            assert.equal(addr.toString(), input);
+            const parsed = X213NetworkAddress.fromString(addr.toString());
+            assert.notEqual(typeof parsed, "string", `Error was ${parsed}`);
+            assert.deepEqual(parsed.bytes, addr.bytes);
+        }
+        const addr = X213NetworkAddress.fromString("LOCAL++la+b");
+        assert.notEqual(typeof addr, "string");
+        // ISO/IEC 646 local encoding for 'a', '+', 'b'.
+        assert.deepEqual(addr.bytes, new Uint8Array([0x50, 0x65, 0x11, 0x66]));
+    });
+
+    it("should validate local textual DSP characters and length", () => {
+        for (const input of [
+            "LOCAL++l",                   // Empty text is not an <otherstring>.
+            "LOCAL++la,b",                // Comma is not in RFC 1278 <other>.
+            "LOCAL++l_abc",               // Underscore is a presentation-address delimiter.
+            "LOCAL++la/b",                // Slash is not in RFC 1278 <other>.
+            "LOCAL++l" + "A".repeat(20),  // Exceeds the 19-character local DSP limit.
+            "LOCAL++l" + "+".repeat(20),  // Split fields still count towards the limit.
+            "DCC+840+la+b",               // Textual DSPs are only allowed for LOCAL.
+            "LOCAL++d1+2",                // '+' is still a separator in other DSP forms.
+        ]) {
+            assert.equal(X213NetworkAddress.fromString(input), "malformed", input);
+        }
+        // Maximum 19-character DSP occupies 19 octets after the LOCAL AFI.
+        const input = "LOCAL++l" + "Ab9+.-".repeat(3) + "A";
+        const addr = X213NetworkAddress.fromString(input);
+        assert.notEqual(typeof addr, "string", `Error was ${addr}`);
+        assert.equal(addr.bytes.length, 20);
+        assert.equal(addr.toString(), input);
+    });
+
     // Example from RFC 1278
     it("should parse the TELEX syntax", () => {
         const addr = X213NetworkAddress.fromString("TELEX+00728722+RFC-1006+03+10.0.0.6");
