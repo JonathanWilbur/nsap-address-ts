@@ -6,6 +6,9 @@ import {
     DEFAULT_ITOT_TRANSPORT_SET,
     AFI_IANA_ICP_BIN,
     AFI_ISO_DCC_DEC,
+    AFI_URL,
+    get_nsap_address_schema,
+    afi_to_network_type,
 } from "../dist/data.mjs";
 
 describe("X213NetworkAddress", () => {
@@ -259,6 +262,32 @@ describe("X213NetworkAddress", () => {
         for (const bytes of invalidCases) {
             const addr = new X213NetworkAddress(bytes);
             assert.equal(addr.getRfc1277Socket(), undefined);
+        }
+    });
+
+    it("get_nsap_address_schema() should recognize AFI_URL (0xFF) and reject non-BCD / out-of-range AFIs", () => {
+        const urlSchema = get_nsap_address_schema(AFI_URL);
+        assert.ok(urlSchema);
+        assert.equal(urlSchema.network_type, "url");
+        assert.equal(afi_to_network_type(AFI_URL), "url");
+
+        const urlAddr = X213NetworkAddress.fromNonOsiUrl("https://example.com");
+        assert.notEqual(typeof urlAddr, "string");
+        assert.equal(urlAddr.getNetworkType(), "url");
+
+        // Group AFIs still normalize to individual AFIs
+        assert.equal(afi_to_network_type(0xBA), "x121");
+        assert.equal(afi_to_network_type(0xE2), "itu_t_ind");
+
+        // Non-BCD and out-of-range AFIs must not collide with valid AFIs
+        const invalidAfis = [
+            0x2E, 0x2F,
+            0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F,
+            0x4A, 0x4B, 0x4C, 0x4D, 0x4E, 0x4F,
+            0x136, -1, Number.NaN,
+        ];
+        for (const afi of invalidAfis) {
+            assert.equal(get_nsap_address_schema(afi), undefined, `Expected undefined for AFI ${afi}`);
         }
     });
 });

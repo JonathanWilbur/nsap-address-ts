@@ -350,32 +350,32 @@ export function group_afi_to_individual_afi(afi: AFI): AFI {
         case (0xB5): return 0x31;
         case (0xB6): return 0x32;
         case (0xB7): return 0x33;
-        case (0xB8): return 0x34;
-        case (0xB9): return 0x35;
-        case (0xBA): return 0x36;
-        case (0xBB): return 0x37;
-        case (0xBC): return 0x38;
-        case (0xBD): return 0x39;
-        case (0xBE): return 0x40;
-        case (0xBF): return 0x41;
-        case (0xC0): return 0x42;
-        case (0xC1): return 0x43;
-        case (0xC2): return 0x44;
-        case (0xC3): return 0x45;
-        case (0xC4): return 0x46;
-        case (0xC5): return 0x47;
-        case (0xC6): return 0x48;
-        case (0xC7): return 0x49;
-        case (0xC8): return 0x50;
-        case (0xC9): return 0x51;
-        case (0xCA): return 0x52;
-        case (0xCB): return 0x53;
-        case (0xCC): return 0x54;
-        case (0xCD): return 0x55;
-        case (0xCE): return 0x56;
-        case (0xCF): return 0x57;
-        case (0xD0): return 0x58;
-        case (0xD1): return 0x59;
+        case (GROUP_AFI_IANA_ICP_DEC): return AFI_IANA_ICP_DEC;
+        case (GROUP_AFI_IANA_ICP_BIN): return AFI_IANA_ICP_BIN;
+        case (GROUP_AFI_X121_DEC_LEADING_NON_ZERO): return AFI_X121_DEC_LEADING_NON_ZERO;
+        case (GROUP_AFI_X121_BIN_LEADING_NON_ZERO): return AFI_X121_BIN_LEADING_NON_ZERO;
+        case (GROUP_AFI_ISO_DCC_DEC): return AFI_ISO_DCC_DEC;
+        case (GROUP_AFI_ISO_DCC_BIN): return AFI_ISO_DCC_BIN;
+        case (GROUP_AFI_F69_DEC_LEADING_NON_ZERO): return AFI_F69_DEC_LEADING_NON_ZERO;
+        case (GROUP_AFI_F69_BIN_LEADING_NON_ZERO): return AFI_F69_BIN_LEADING_NON_ZERO;
+        case (GROUP_AFI_E163_DEC_LEADING_NON_ZERO): return AFI_E163_DEC_LEADING_NON_ZERO;
+        case (GROUP_AFI_E163_BIN_LEADING_NON_ZERO): return AFI_E163_BIN_LEADING_NON_ZERO;
+        case (GROUP_AFI_E164_DEC_LEADING_NON_ZERO): return AFI_E164_DEC_LEADING_NON_ZERO;
+        case (GROUP_AFI_E164_BIN_LEADING_NON_ZERO): return AFI_E164_BIN_LEADING_NON_ZERO;
+        case (GROUP_AFI_ISO_6523_ICD_DEC): return AFI_ISO_6523_ICD_DEC;
+        case (GROUP_AFI_ISO_6523_ICD_BIN): return AFI_ISO_6523_ICD_BIN;
+        case (GROUP_AFI_LOCAL_DEC): return AFI_LOCAL_DEC;
+        case (GROUP_AFI_LOCAL_BIN): return AFI_LOCAL_BIN;
+        case (GROUP_AFI_LOCAL_ISO_IEC_646): return AFI_LOCAL_ISO_IEC_646;
+        case (GROUP_AFI_LOCAL_NATIONAL): return AFI_LOCAL_NATIONAL;
+        case (GROUP_AFI_X121_DEC_LEADING_ZERO): return AFI_X121_DEC_LEADING_ZERO;
+        case (GROUP_AFI_X121_BIN_LEADING_ZERO): return AFI_X121_BIN_LEADING_ZERO;
+        case (GROUP_AFI_F69_DEC_LEADING_ZERO): return AFI_F69_DEC_LEADING_ZERO;
+        case (GROUP_AFI_F69_BIN_LEADING_ZERO): return AFI_F69_BIN_LEADING_ZERO;
+        case (GROUP_AFI_E163_DEC_LEADING_ZERO): return AFI_E163_DEC_LEADING_ZERO;
+        case (GROUP_AFI_E163_BIN_LEADING_ZERO): return AFI_E163_BIN_LEADING_ZERO;
+        case (GROUP_AFI_E164_DEC_LEADING_ZERO): return AFI_E164_DEC_LEADING_ZERO;
+        case (GROUP_AFI_E164_BIN_LEADING_ZERO): return AFI_E164_BIN_LEADING_ZERO;
         case (0xD2): return 0x60;
         case (0xD3): return 0x61;
         case (0xD4): return 0x62;
@@ -392,8 +392,8 @@ export function group_afi_to_individual_afi(afi: AFI): AFI {
         case (0xDF): return 0x73;
         case (0xE0): return 0x74;
         case (0xE1): return 0x75;
-        case (0xE2): return 0x76;
-        case (0xE3): return 0x77;
+        case (GROUP_AFI_ITU_T_IND_DEC): return AFI_ITU_T_IND_DEC;
+        case (GROUP_AFI_ITU_T_IND_BIN): return AFI_ITU_T_IND_BIN;
         case (0xE4): return 0x78;
         case (0xE5): return 0x79;
         case (0xE6): return 0x80;
@@ -437,119 +437,117 @@ export interface X213NetworkAddressInfo {
 /**
  * Table of address info about NSAP syntaxes by AFI.
  *
- * This table is biased by -34, because the first 34 AFIs are not defined.
- *
  * Quoting X.213:
  * "The numerically greater AFI value is used when the first significant digit
  * in the IDI is zero."
  */
 const AFI_INFO_2: Map<number, X213NetworkAddressInfo> = new Map([
-    [34, {
+    [AFI_IANA_ICP_DEC, {
         network_type: "iana_icp",
         leading_zeroes_in_idi: false,
         dsp_syntax: "decimal",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_IANA_ICP,
         idi_len_exact: true,
     }],
-    [35, {
+    [AFI_IANA_ICP_BIN, {
         network_type: "iana_icp",
         leading_zeroes_in_idi: false,
         dsp_syntax: "binary",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_IANA_ICP,
         idi_len_exact: true,
     }],
-    [36, {
+    [AFI_X121_DEC_LEADING_NON_ZERO, {
         network_type: "x121",
         leading_zeroes_in_idi: false,
         dsp_syntax: "decimal",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_X121,
         idi_len_exact: false,
     }],
-    [37, {
+    [AFI_X121_BIN_LEADING_NON_ZERO, {
         network_type: "x121",
         leading_zeroes_in_idi: false,
         dsp_syntax: "binary",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_X121,
         idi_len_exact: false,
     }],
-    [38, {
+    [AFI_ISO_DCC_DEC, {
         network_type: "iso_dcc",
         leading_zeroes_in_idi: false,
         dsp_syntax: "decimal",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_ISO_DCC,
         idi_len_exact: true,
     }],
-    [39, {
+    [AFI_ISO_DCC_BIN, {
         network_type: "iso_dcc",
         leading_zeroes_in_idi: false,
         dsp_syntax: "binary",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_ISO_DCC,
         idi_len_exact: true,
     }],
-    [40, {
+    [AFI_F69_DEC_LEADING_NON_ZERO, {
         network_type: "f69",
         leading_zeroes_in_idi: false,
         dsp_syntax: "decimal",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_F69,
         idi_len_exact: false,
     }],
-    [41, {
+    [AFI_F69_BIN_LEADING_NON_ZERO, {
         network_type: "f69",
         leading_zeroes_in_idi: false,
         dsp_syntax: "binary",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_F69,
         idi_len_exact: false,
     }],
-    [42, {
+    [AFI_E163_DEC_LEADING_NON_ZERO, {
         network_type: "e163",
         leading_zeroes_in_idi: false,
         dsp_syntax: "decimal",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_E163,
         idi_len_exact: false,
     }],
-    [43, {
+    [AFI_E163_BIN_LEADING_NON_ZERO, {
         network_type: "e163",
         leading_zeroes_in_idi: false,
         dsp_syntax: "binary",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_E163,
         idi_len_exact: false,
     }],
-    [44, {
+    [AFI_E164_DEC_LEADING_NON_ZERO, {
         network_type: "e164",
         leading_zeroes_in_idi: false,
         dsp_syntax: "decimal",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_E164,
         idi_len_exact: false,
     }],
-    [45, {
+    [AFI_E164_BIN_LEADING_NON_ZERO, {
         network_type: "e164",
         leading_zeroes_in_idi: false,
         dsp_syntax: "binary",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_E164,
         idi_len_exact: false,
     }],
-    [46, {
+    [AFI_ISO_6523_ICD_DEC, {
         network_type: "iso_6523_icd",
         leading_zeroes_in_idi: false,
         dsp_syntax: "decimal",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_ISO_6523_ICD,
         idi_len_exact: true,
     }],
-    [47, {
+    [AFI_ISO_6523_ICD_BIN, {
         network_type: "iso_6523_icd",
         leading_zeroes_in_idi: false,
         dsp_syntax: "binary",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_ISO_6523_ICD,
         idi_len_exact: true,
     }],
-    [48, {
+    [AFI_LOCAL_DEC, {
         network_type: "local",
         leading_zeroes_in_idi: false,
         dsp_syntax: "decimal",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_LOCAL,
         idi_len_exact: true,
     }],
-    [49, {
+    [AFI_LOCAL_BIN, {
         network_type: "local",
         leading_zeroes_in_idi: false,
         dsp_syntax: "binary",
@@ -558,7 +556,7 @@ const AFI_INFO_2: Map<number, X213NetworkAddressInfo> = new Map([
     }],
 
     // FIXME: This is missing from the Rust version.
-    [50, {
+    [AFI_LOCAL_ISO_IEC_646, {
         network_type: "local",
         leading_zeroes_in_idi: false,
         dsp_syntax: "iso646",
@@ -567,7 +565,7 @@ const AFI_INFO_2: Map<number, X213NetworkAddressInfo> = new Map([
     }],
 
     // FIXME: This is missing from the Rust version.
-    [51, {
+    [AFI_LOCAL_NATIONAL, {
         network_type: "local",
         leading_zeroes_in_idi: false,
         dsp_syntax: "national",
@@ -575,77 +573,77 @@ const AFI_INFO_2: Map<number, X213NetworkAddressInfo> = new Map([
         idi_len_exact: true,
     }],
 
-    [52, {
+    [AFI_X121_DEC_LEADING_ZERO, {
         network_type: "x121",
         leading_zeroes_in_idi: true,
         dsp_syntax: "decimal",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_X121,
         idi_len_exact: false,
     }],
-    [53, {
+    [AFI_X121_BIN_LEADING_ZERO, {
         network_type: "x121",
         leading_zeroes_in_idi: true,
         dsp_syntax: "binary",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_X121,
         idi_len_exact: false,
     }],
-    [54, {
+    [AFI_F69_DEC_LEADING_ZERO, {
         network_type: "f69",
         leading_zeroes_in_idi: true,
         dsp_syntax: "decimal",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_F69,
         idi_len_exact: false,
     }],
-    [55, {
+    [AFI_F69_BIN_LEADING_ZERO, {
         network_type: "f69",
         leading_zeroes_in_idi: true,
         dsp_syntax: "binary",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_F69,
         idi_len_exact: false,
     }],
-    [56, {
+    [AFI_E163_DEC_LEADING_ZERO, {
         network_type: "e163",
         leading_zeroes_in_idi: true,
         dsp_syntax: "decimal",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_E163,
         idi_len_exact: false,
     }],
-    [57, {
+    [AFI_E163_BIN_LEADING_ZERO, {
         network_type: "e163",
         leading_zeroes_in_idi: true,
         dsp_syntax: "binary",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_E163,
         idi_len_exact: false,
     }],
-    [58, {
+    [AFI_E164_DEC_LEADING_ZERO, {
         network_type: "e164",
         leading_zeroes_in_idi: true,
         dsp_syntax: "decimal",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_E164,
         idi_len_exact: false,
     }],
-    [59, {
+    [AFI_E164_BIN_LEADING_ZERO, {
         network_type: "e164",
         leading_zeroes_in_idi: true,
         dsp_syntax: "binary",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_E164,
         idi_len_exact: false,
     }],
-    [76, {
+    [AFI_ITU_T_IND_DEC, {
         network_type: "itu_t_ind",
         leading_zeroes_in_idi: false,
         dsp_syntax: "decimal",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_ITU_T_IND,
         idi_len_exact: true,
     }],
-    [77, {
+    [AFI_ITU_T_IND_BIN, {
         network_type: "itu_t_ind",
         leading_zeroes_in_idi: false,
         dsp_syntax: "binary",
         max_idi_len_digits: MAX_IDI_LEN_DIGITS_ITU_T_IND,
         idi_len_exact: true,
     }],
-    [0xFF, {
+    [AFI_URL, {
         network_type: "url",
         leading_zeroes_in_idi: false,
         dsp_syntax: "binary",
@@ -662,8 +660,7 @@ const AFI_INFO_2: Map<number, X213NetworkAddressInfo> = new Map([
  */
 export function get_nsap_address_schema(afi: AFI): X213NetworkAddressInfo | undefined {
     const normalized = group_afi_to_individual_afi(afi);
-    const afi_bin = (((normalized & 0xF0) >> 4) * 10) + (normalized & 0x0F);
-    return AFI_INFO_2.get(afi_bin);
+    return AFI_INFO_2.get(normalized);
 }
 
 /**
