@@ -194,7 +194,13 @@ function parse_url(idi: string, url: string): ParseResult {
         bcd_buf.push_nybble(0);
         idi_deficit -= 1;
     }
-    bcd_buf.push_str(idi);
+    for (let i = 0; i < idi.length; i++) {
+        const nybble = hexCharToValue(idi.charCodeAt(i));
+        if (nybble === -1) {
+            return "malformed";
+        }
+        bcd_buf.push_nybble(nybble);
+    }
     const out = new Uint8Array([
         ...bcd_buf.as_ref(),
         ...new TextEncoder().encode(url),
@@ -545,11 +551,14 @@ export function parse_nsap(s: string, only_standard: boolean = false): ParseResu
         if (!validate_hexstring(second_part, 4)) {
             return "malformed";
         }
-        if (!third_part?.length) {
+        if (typeof third_part !== "string") {
             return "malformed";
         }
-        // This indexing assumes "URL+" + second part + "+"
-        const url = third_part;
+        // Preserve any '+' characters appearing inside the URL itself
+        const url = s.slice(first_part.length + second_part.length + 2);
+        if (url.length === 0) {
+            return "malformed";
+        }
         return parse_url(second_part, url);
     }
     if (first_part == IPV6_STR && !only_standard) {

@@ -352,4 +352,21 @@ describe("parsing", () => {
             assert.equal(X213NetworkAddress.fromString(input), "malformed", `Expected malformed for ${input}`);
         }
     });
+
+    it("should preserve '+' in URLs, reject '_' after '+', and decode hex IDI digits accurately", () => {
+        const withPlus = X213NetworkAddress.fromString("URL+0001+https://example.com/search?q=foo+bar+baz");
+        assert.notEqual(typeof withPlus, "string", `Error was ${withPlus}`);
+        assert.equal(withPlus.getUrl(), "https://example.com/search?q=foo+bar+baz");
+        assert.equal(withPlus.toString(), "URL+0001+https://example.com/search?q=foo+bar+baz");
+
+        const withPlusAndUnderscore = X213NetworkAddress.fromString("URL+0001+https://example.com/search?q=foo+bar_baz");
+        assert.equal(withPlusAndUnderscore, "prohibited_character");
+
+        const hexIdi = X213NetworkAddress.fromString("URL+00aB+https://example.com");
+        assert.notEqual(typeof hexIdi, "string", `Error was ${hexIdi}`);
+        assert.deepEqual(hexIdi.bytes.slice(0, 3), new Uint8Array([0xFF, 0x00, 0xAB]));
+        assert.equal(hexIdi.toString(), "URL+00AB+https://example.com");
+
+        assert.equal(X213NetworkAddress.fromString("URL+0001+"), "malformed");
+    });
 });
