@@ -11,6 +11,44 @@ describe("parsing", () => {
         assert.deepEqual(addr.bytes, new Uint8Array([0xa4, 0x33, 0xbb, 0x93, 0xc1]));
     });
 
+    it("should parse dotted-decimal octets in NS and binary DSP syntax", () => {
+        const cases = [
+            // Shortest dotstring: two decimal octets.
+            ["NS+0.1", [0x00, 0x01]],
+            // Decimal 84, 114, 135 and 34 encode hexadecimal 54, 72, 87 and 22.
+            ["NS+84.0.114.135.34", [0x54, 0x00, 0x72, 0x87, 0x22]],
+            // One- to three-digit octets, including leading zeroes and 255.
+            ["NS+000.001.255", [0x00, 0x01, 0xFF]],
+            // X.121 binary AFI, 14-digit padded IDI, then four DSP octets.
+            ["X121+234219200300+x10.0.0.6", [0x37, 0x00, 0x23, 0x42, 0x19, 0x20, 0x03, 0x00, 0x0A, 0x00, 0x00, 0x06]],
+            // DCC binary AFI, padded 3-digit IDI, then two DSP octets.
+            ["DCC+840+x0.255", [0x39, 0x84, 0x0F, 0x00, 0xFF]],
+        ];
+        for (const [input, expected] of cases) {
+            const addr = X213NetworkAddress.fromString(input);
+            assert.notEqual(typeof addr, "string", `Error for ${input}: ${addr}`);
+            assert.deepEqual(addr.bytes, new Uint8Array(expected), input);
+        }
+    });
+
+    it("should reject malformed dotted-decimal octets", () => {
+        for (const input of [
+            "NS+54.",           // Empty final octet
+            "NS+.54",           // Empty first octet
+            "NS+54..0",         // Empty middle octet
+            "NS+256.0",         // Octet exceeds 255
+            "NS+0000.1",        // More than three decimal digits
+            "NS+-1.0",          // Signed octet
+            "NS+1.2\n",         // Trailing non-digit
+            "NS+FE.00",         // Hex is not permitted in a dotstring
+            "X121+234219200300+x1.256",
+            "X121+234219200300+x1..2",
+            "36234219200300+1.2", // IDP compatibility syntax requires hex
+        ]) {
+            assert.equal(X213NetworkAddress.fromString(input), "malformed", input);
+        }
+    });
+
     // Example from RFC 1278
     it("should parse the X121 syntax with no dsp", () => {
         const addr = X213NetworkAddress.fromString("X121+234219200300");

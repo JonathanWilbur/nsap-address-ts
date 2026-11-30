@@ -50,6 +50,27 @@ function fromHex(hex: string): Uint8Array | null {
     return result;
 }
 
+/** Decode an RFC 1278 dotted-decimal or hexadecimal octet string. */
+function fromDotHex(value: string): Uint8Array | null {
+    if (!value.includes(".")) {
+        return fromHex(value);
+    }
+    const parts = value.split(".");
+    const bytes = new Uint8Array(parts.length);
+    for (let i = 0; i < parts.length; i++) {
+        const part = parts[i]!;
+        if (part.length < 1 || part.length > 3 || /[^0-9]/.test(part)) {
+            return null;
+        }
+        const octet = Number(part);
+        if (octet > 255) {
+            return null;
+        }
+        bytes[i] = octet;
+    }
+    return bytes;
+}
+
 // This function was written by Cursor IDE's AI / LLM.
 // Only the newest Javascript has built-in hex decoding without Buffer.
 const hexCharToValue = (code: number): number => {
@@ -215,7 +236,7 @@ function parse_url(idi: string, url: string): ParseResult {
 
 /** Parse the part that comes after "NS+" */
 function parse_ns_dsp(ns: string): ParseResult {
-    const bytes = fromHex(ns);
+    const bytes = fromDotHex(ns);
     if (!bytes) {
         return "malformed";
     }
@@ -238,7 +259,7 @@ function parse_decimal_dsp(bcd_buf: BCDBuffer, dsp: string): ParseResult {
 }
 
 function parse_hexadecimal_dsp(idp: BCDBuffer, dsp: string): ParseResult {
-    const dspBytes = fromHex(dsp.slice(1));
+    const dspBytes = fromDotHex(dsp.slice(1));
     if (!dspBytes) {
         return "malformed";
     }
@@ -525,8 +546,8 @@ function parse_ecma117_decimal_dsp(
  * @function
  */
 export function parse_nsap(s: string, only_standard: boolean = false): ParseResult {
-    // I think this is the shortest possible: NS+0011 or DCC+1+2
-    if (s.length < 7) {
+    // The shortest dotted-decimal network address is NS+0.0.
+    if (s.length < 6) {
         return "malformed";
     }
     const parts = s.split('+');
