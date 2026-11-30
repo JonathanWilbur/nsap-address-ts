@@ -92,4 +92,26 @@ describe("X213NetworkAddress.toString()", () => {
             assert.equal(addr.toString(), expected, `Mismatch for ${input}`);
         }
     });
+
+    it("should include port 102 when displaying RFC-1006 with non-default tset", () => {
+        const udp = X213NetworkAddress.fromSocketAddress(0x03, [10, 0, 0, 6], 102, 2);
+        assert.equal(udp.toString(), "TELEX+00728722+RFC-1006+03+10.0.0.6+102+2");
+        const roundtrip = X213NetworkAddress.fromString(udp.toString());
+        assert.notEqual(typeof roundtrip, "string");
+        assert.deepEqual(roundtrip.getRfc1277Socket(), [0x03, [10, 0, 0, 6], 102, 2]);
+
+        const zeroTset = X213NetworkAddress.fromSocketAddress(0x03, [10, 0, 0, 6], 102, 0);
+        assert.equal(zeroTset.toString(), "TELEX+00728722+RFC-1006+03+10.0.0.6+102+0");
+    });
+
+    it("should preserve RFC-1006 network prefix for IXI (06), IDM (10), and LDAP (11)", () => {
+        const ixi = X213NetworkAddress.fromSocketAddress(0x06, [10, 0, 0, 6], 102);
+        assert.equal(ixi.toString(), "TELEX+00728722+RFC-1006+06+10.0.0.6");
+
+        const idm = X213NetworkAddress.fromSocketAddress(0x10, [10, 0, 0, 6], 102);
+        assert.equal(idm.toString(), "TELEX+00728722+RFC-1006+10+10.0.0.6");
+
+        const ldap = X213NetworkAddress.fromSocketAddress(0x11, [10, 0, 0, 6], 389);
+        assert.equal(ldap.toString(), "TELEX+00728722+RFC-1006+11+10.0.0.6+389");
+    });
 });

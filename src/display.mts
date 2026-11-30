@@ -2,7 +2,7 @@ import {
     AFI_STR_DCC, AFI_STR_ICD, AFI_STR_ICP, AFI_STR_IND, AFI_STR_ISDN, AFI_STR_LOCAL, AFI_STR_PSTN,
     AFI_STR_TELEX, AFI_STR_URL, AFI_STR_X121, ITOT_OVER_IPV4_DEFAULT_PORT,
     ITU_X519_DSP_PREFIX_IDM_OVER_IPV4, ITU_X519_DSP_PREFIX_LDAP, RFC_1277_PREFIX,
-    RFC_1277_WELL_KNOWN_NETWORK_DARPA_NSF_INTERNET, is_group_afi,
+    RFC_1277_WELL_KNOWN_NETWORK_DARPA_NSF_INTERNET, RFC_1277_WELL_KNOWN_NETWORK_IXI, is_group_afi,
     AFI_IANA_ICP_BIN, AFI_URL, IANA_ICP_IDI_IPV4, IANA_ICP_IDI_IPV6,
     DEFAULT_ITOT_TRANSPORT_SET,
     type X213NetworkAddressInfo,
@@ -119,6 +119,7 @@ export function fmt_naddr(
         && (octets.length >= (RFC_1277_PREFIX.length + 7))
         && [
             RFC_1277_WELL_KNOWN_NETWORK_DARPA_NSF_INTERNET,
+            RFC_1277_WELL_KNOWN_NETWORK_IXI,
             ITU_X519_DSP_PREFIX_IDM_OVER_IPV4,
             ITU_X519_DSP_PREFIX_LDAP,
         ].includes(octets[5]!);
@@ -144,12 +145,13 @@ export function fmt_naddr(
         // let port: u16 = port.try_into().unwrap_or(0);
         // let tset: u16 = tset.try_into().unwrap_or(DEFAULT_ITOT_TRANSPORT_SET);
         if (ip) {
-            let out = "TELEX+00728722+RFC-1006+03+" + ip.join(".");
-            if (port != ITOT_OVER_IPV4_DEFAULT_PORT) {
+            const net_prefix = octets[5]!.toString(16).padStart(2, "0");
+            let out = `TELEX+00728722+RFC-1006+${net_prefix}+${ip.join(".")}`;
+            if (port !== ITOT_OVER_IPV4_DEFAULT_PORT || tset !== DEFAULT_ITOT_TRANSPORT_SET) {
                 out += `+${port}`;
-            }
-            if (tset != DEFAULT_ITOT_TRANSPORT_SET) {
-                out += `+${tset}`;
+                if (tset !== DEFAULT_ITOT_TRANSPORT_SET) {
+                    out += `+${tset}`;
+                }
             }
             return out;
         }
