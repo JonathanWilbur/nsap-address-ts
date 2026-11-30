@@ -182,31 +182,35 @@ export function fmt_naddr(
     for (const digit of idi_digits) {
         out += digit.toString();
     }
-    out += "+";
     const idi_len = info.max_idi_len_digits;
     const idi_len_in_bytes = (idi_len >> 1) + (idi_len % 2);
     if (info.dsp_syntax === "decimal") {
         const dsp_digits = naddr.dspDigits();
         if (!dsp_digits) {
-            // This shouldn't happen
-            out += "x";
-            out += Array.from(naddr.getOctets())
-                .slice(1 + idi_len_in_bytes)
-                .map((byte) => byte.toString(16).toUpperCase().padStart(2, "0"))
-                .join("")
-                ;
-            return out;
+            return naddr.toNSString();
         }
-        out += "d";
+        let has_dsp = false;
         for (const digit of dsp_digits) {
+            if (!has_dsp) {
+                out += "+d";
+                has_dsp = true;
+            }
             out += String.fromCharCode(digit + 0x30);
         }
-    } else if (info.dsp_syntax === "binary" || info.dsp_syntax === "national") {
+        if (!has_dsp && idi_len === 0) {
+            return naddr.toNSString();
+        }
+    } else if (info.dsp_syntax === "binary") {
         const dsp = naddr.getOctets().subarray(1 + idi_len_in_bytes);
-        out += "x";
+        if (dsp.length === 0) {
+            return naddr.toNSString();
+        }
+        out += "+x";
         for (const byte of dsp) {
             out += byte.toString(16).toUpperCase().padStart(2, "0");
         }
+    } else if (info.dsp_syntax === "national") {
+        return naddr.toNSString();
     } else if (info.dsp_syntax === "iso646") {
         const dsp = naddr.getOctets().subarray(1 + idi_len_in_bytes);
         if (dsp.length === 0) {
@@ -230,7 +234,7 @@ export function fmt_naddr(
             }
             decoded += String.fromCharCode(cp);
         }
-        out += "l" + decoded;
+        out += "+l" + decoded;
     }
     return out;
 }

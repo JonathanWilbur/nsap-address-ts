@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { X213NetworkAddress } from "../dist/types.mjs";
-import { AFI_IANA_ICP_BIN } from "../dist/data.mjs";
+import { AFI_IANA_ICP_BIN, AFI_LOCAL_NATIONAL } from "../dist/data.mjs";
 
 describe("X213NetworkAddress.toString()", () => {
     it("should return the correct string", () => {
@@ -13,6 +13,45 @@ describe("X213NetworkAddress.toString()", () => {
         const naddr = new X213NetworkAddress(bytes);
         const result = naddr.toString();
         assert.equal(result, "X121+102030405+d1234567890");
+    });
+
+    it("should omit the DSP suffix for decimal addresses without a DSP", () => {
+        for (const input of [
+            "X121+234219200300",    // 14-digit IDI field; DSP starts on an octet boundary
+            "DCC+840",              // 3-digit IDI; final nybble is padding
+            "ISDN+123456789012345", // 15-digit IDI; final nybble is padding
+        ]) {
+            const addr = X213NetworkAddress.fromString(input);
+            assert.notEqual(typeof addr, "string", `Error was ${addr}`);
+            for (const output of [addr.toString(), addr.toRfc1278String()]) {
+                assert.equal(output, input);
+                const parsed = X213NetworkAddress.fromString(output);
+                assert.notEqual(typeof parsed, "string", `Error was ${parsed}`);
+                assert.deepEqual(parsed.bytes, addr.bytes);
+            }
+        }
+
+        // A single zero is a DSP digit, not an absent DSP.
+        const zero = X213NetworkAddress.fromString("DCC+840+d0");
+        assert.notEqual(typeof zero, "string");
+        assert.equal(zero.toString(), "DCC+840+d0");
+    });
+
+    it("should use NS syntax for empty binary DSPs and national-character DSPs", () => {
+        for (const [bytes, expected] of [
+            // Binary DCC AFI with a 3-digit IDI and no DSP.
+            [[0x39, 0x84, 0x0F], "NS+39840F"],
+            // National-character AFI must not be rewritten as the local binary AFI.
+            [[AFI_LOCAL_NATIONAL, 0x12, 0x34], "NS+511234"],
+        ]) {
+            const addr = new X213NetworkAddress(new Uint8Array(bytes));
+            for (const output of [addr.toString(), addr.toRfc1278String()]) {
+                assert.equal(output, expected);
+                const parsed = X213NetworkAddress.fromString(output);
+                assert.notEqual(typeof parsed, "string", `Error was ${parsed}`);
+                assert.deepEqual(parsed.bytes, addr.bytes);
+            }
+        }
     });
 
     it("should print in NS+ format if the AFI is a group AFI", () => {
