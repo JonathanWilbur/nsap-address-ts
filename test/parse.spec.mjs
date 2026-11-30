@@ -229,6 +229,34 @@ describe("parsing", () => {
         assert.deepEqual(addr.bytes, new Uint8Array([0x54, 0x00, 0x72, 0x87, 0x22, 0x02, 0x01, 0x23]));
     });
 
+    it("should require exactly two decimal digits in an X.25 prefix", () => {
+        for (const prefix of ["", "2", "002", "0A", "2\n"]) {
+            for (const suffix of ["", "+PID+01"]) {
+                const input = `TELEX+00728722+X.25(80)+${prefix}+123${suffix}`;
+                assert.equal(X213NetworkAddress.fromString(input), "malformed", input);
+            }
+        }
+        for (const [prefix, encoded] of [["01", 0x01], ["02", 0x02], ["99", 0x99]]) {
+            const addr = X213NetworkAddress.fromString(`TELEX+00728722+X.25(80)+${prefix}+123`);
+            assert.notEqual(typeof addr, "string", `Error was ${addr}`);
+            assert.deepEqual(addr.bytes, new Uint8Array([0x54, 0x00, 0x72, 0x87, 0x22, encoded, 0x01, 0x23]));
+        }
+    });
+
+    it("should enforce the X.25 nybble budget before encoding a PID", () => {
+        // Telex IDP (10 digits) + prefix (2) + type (1) + length (1)
+        // + seven PID octets (21 digits) + DTE (5 digits) = 40 nybbles.
+        const base = "TELEX+00728722+X.25(80)+02+";
+        const addr = X213NetworkAddress.fromString(`${base}12345+PID+01020304050607`);
+        assert.notEqual(typeof addr, "string", `Error was ${addr}`);
+        assert.deepEqual(addr.bytes, new Uint8Array([
+            0x54, 0x00, 0x72, 0x87, 0x22, 0x02, 0x17, 0x00, 0x10, 0x02,
+            0x00, 0x30, 0x04, 0x00, 0x50, 0x06, 0x00, 0x71, 0x23, 0x45,
+        ]));
+        // One extra DTE digit would exceed the 20-byte limit.
+        assert.equal(X213NetworkAddress.fromString(`${base}123456+PID+01020304050607`), "malformed");
+    });
+
     it("should fail to parse an excessively long X.25 DSP syntax with DTE-only", () => {
         const addr = X213NetworkAddress.fromString("TELEX+00728722+X.25(80)+02+12352058028502058250020850820850");
         assert.equal(addr, "malformed");

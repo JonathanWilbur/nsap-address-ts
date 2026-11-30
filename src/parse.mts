@@ -417,7 +417,7 @@ function parse_x25_dsp(
     cudf_or_pid?: string, // FIXME: Mis-named in Rust crate.
     cudf_or_pid_hex?: string, // FIXME: Mis-named in Rust crate.
 ): ParseResult {
-    if (!/^[0-9]+$/.test(prefix) || !/^[0-9]+$/.test(dte)) {
+    if (prefix.length !== 2 || !/^[0-9]+$/.test(prefix) || !/^[0-9]+$/.test(dte)) {
         return "malformed";
     }
     let type_digit: number;
