@@ -250,7 +250,7 @@ function parse_textual_dsp(idp: BCDBuffer, dsp: string): ParseResult {
     return new X213NetworkAddress(out);
 }
 
-function parse_idp_and_dsp(idp: string, dsp: string, syntax: DSPSyntax): ParseResult {
+function parse_idp_and_dsp(idp: string, dsp: string): ParseResult {
     if (idp.length < 2 || !/^[0-9]+$/.test(idp.slice(2))) {
         return "malformed";
     }
@@ -266,7 +266,7 @@ function parse_idp_and_dsp(idp: string, dsp: string, syntax: DSPSyntax): ParseRe
     if ((idp.length - 2) > idi_len_digits) {
         return "malformed";
     }
-    if ((idi_len_digits % 2) > 0 && syntax == "decimal"){
+    if ((idi_len_digits % 2) > 0 && schema.dsp_syntax === "decimal") {
         /* In the encoding specified in ITU-T Rec. X.213, Section A.7, it
         is not clear how to encode decimal DSPs when the first digit
         occupies the last nybble of the IDP's last octet. It is not clear
@@ -594,7 +594,7 @@ export function parse_nsap(s: string, only_standard: boolean = false): ParseResu
         if (third_part) {
             return "malformed";
         }
-        return parse_idp_and_dsp(first_part, second_part, syntax);
+        return parse_idp_and_dsp(first_part, second_part);
     }
     const afi = maybe_afi;
     // This MUST be <afi> "+" <idi> [ "+" <dsp> ] syntax.

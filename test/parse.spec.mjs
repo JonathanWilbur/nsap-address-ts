@@ -282,4 +282,24 @@ describe("parsing", () => {
         assert.equal(addr.bytes.length, 20);
         assert.equal(addr.bytes[19], 0x67);
     });
+
+    it("should parse idp+hexstring for binary-DSP odd-length IDIs and reject decimal-DSP odd-length IDIs", () => {
+        const dccBin = X213NetworkAddress.fromString("39840+0824");
+        assert.notEqual(typeof dccBin, "string", `Error was ${dccBin}`);
+        assert.deepEqual(dccBin.bytes, new Uint8Array([AFI_ISO_DCC_BIN, 0x84, 0x0F, 0x08, 0x24]));
+
+        const isdnBin = X213NetworkAddress.fromString("45123456789012345+AABB");
+        assert.notEqual(typeof isdnBin, "string", `Error was ${isdnBin}`);
+        assert.deepEqual(
+            isdnBin.bytes,
+            new Uint8Array([0x45, 0x12, 0x34, 0x56, 0x78, 0x90, 0x12, 0x34, 0x5F, 0xAA, 0xBB]),
+        );
+
+        const groupDccBin = X213NetworkAddress.fromString("BD840+0824");
+        assert.notEqual(typeof groupDccBin, "string", `Error was ${groupDccBin}`);
+        assert.deepEqual(groupDccBin.bytes, new Uint8Array([0xBD, 0x84, 0x0F, 0x08, 0x24]));
+
+        // Odd-length IDI with decimal DSP remains specification_failure
+        assert.equal(X213NetworkAddress.fromString("38840+1234"), "specification_failure");
+    });
 });
