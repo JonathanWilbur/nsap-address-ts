@@ -304,11 +304,16 @@ function parse_ipv4(ip: string): Ipv4Address | null {
     if (parts.length !== 4) {
         return null;
     }
-    const numbers = parts.map((part) => Number.parseInt(part, 10));
-    for (const num of numbers) {
-        if (Number.isNaN(num) || num < 0 || num > 255) {
+    const numbers: number[] = [];
+    for (const part of parts) {
+        if (!/^[0-9]{1,3}$/.test(part)) {
             return null;
         }
+        const num = Number.parseInt(part, 10);
+        if (num > 255) {
+            return null;
+        }
+        numbers.push(num);
     }
     return numbers as Ipv4Address;
 }
@@ -328,26 +333,25 @@ function parse_rfc_1006_dsp(
     if (!ip) {
         return "malformed";
     }
-    if (portstr?.length === 0) {
-        return "malformed";
+    let port: number | undefined;
+    if (typeof portstr === "string") {
+        if (!/^[0-9]+$/.test(portstr)) {
+            return "malformed";
+        }
+        port = Number.parseInt(portstr, 10);
+        if (port > 65535) {
+            return "malformed";
+        }
     }
-    if (tsetstr?.length === 0) {
-        return "malformed";
-    }
-    const port = portstr
-        ? Number.parseInt(portstr, 10)
-        : undefined;
-    const tset = tsetstr
-        ? Number.parseInt(tsetstr, 10)
-        : undefined;
-    if (Number.isNaN(port) || Number.isNaN(tset)) {
-        return "malformed";
-    }
-    if (port && (port < 0 || port > 65535)) {
-        return "malformed";
-    }
-    if (tset && (tset < 0 || tset > 65535)) {
-        return "malformed";
+    let tset: number | undefined;
+    if (typeof tsetstr === "string") {
+        if (!/^[0-9]+$/.test(tsetstr)) {
+            return "malformed";
+        }
+        tset = Number.parseInt(tsetstr, 10);
+        if (tset > 65535) {
+            return "malformed";
+        }
     }
     const needed_nybbles = (
         prefix.length

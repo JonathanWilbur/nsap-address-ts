@@ -302,4 +302,26 @@ describe("parsing", () => {
         // Odd-length IDI with decimal DSP remains specification_failure
         assert.equal(X213NetworkAddress.fromString("38840+1234"), "specification_failure");
     });
+
+    it("should reject trailing garbage, whitespace, negative zero, and underscores in IPv4, port, and tset", () => {
+        const malformedInputs = [
+            "IP4+10abc.0.0.6",
+            "IP4+10.0.0.6_NS+aabb",
+            "IP4+-0.0.0.1",
+            "IP4+ 10.0.0.6",
+            "IP4+10.0.0.6:8080",
+            "IP4+00010.0.0.6",
+            "TELEX+00728722+RFC-1006+03+10a.20b.30c.40d",
+            "TELEX+00728722+RFC-1006+03+10.0.0.6+80abc",
+            "TELEX+00728722+RFC-1006+03+10.0.0.6+80_evil",
+            "TELEX+00728722+RFC-1006+03+10.0.0.6+-0",
+            "TELEX+00728722+RFC-1006+03+10.0.0.6+ 80",
+            "TELEX+00728722+RFC-1006+03+10.0.0.6+80+2xyz",
+            "TELEX+00728722+RFC-1006+03+10.0.0.6+80+-0",
+            "TELEX+00728722+RFC-1006+03+10.0.0.6+80+2_evil",
+        ];
+        for (const input of malformedInputs) {
+            assert.equal(X213NetworkAddress.fromString(input), "malformed", `Expected malformed for ${input}`);
+        }
+    });
 });
