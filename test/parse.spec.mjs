@@ -19,6 +19,32 @@ describe("parsing", () => {
         assert.deepEqual(addr.bytes, new Uint8Array([0x36, 0x00, 0x23, 0x42, 0x19, 0x20, 0x03, 0x00]));
     });
 
+    it("should validate IDP-only digits and IDI lengths", () => {
+        for (const input of [
+            "36hello1world",     // X.121 AFI 36: letters around a digit
+            "36123a45",          // X.121 AFI 36: letter within the IDI
+            "36a12345",          // X.121 AFI 36: letter before the IDI digits
+            "3612345\n",         // X.121 AFI 36: trailing newline
+            "381234567890",      // DCC AFI 38: 10 IDI digits, requires exactly 3
+            "36123456789012345", // X.121 AFI 36: 15 IDI digits, maximum is 14
+            "7601234",           // IND AFI 76: 5 IDI digits, requires exactly 6
+            "761234567",         // IND AFI 76: 7 IDI digits, requires exactly 6
+        ]) {
+            assert.equal(X213NetworkAddress.fromString(input), "malformed", input);
+        }
+
+        // X.121 AFI 36: 12-digit IDI, padded to 14 digits.
+        const variable = X213NetworkAddress.fromString("36234219200300");
+        assert.notEqual(typeof variable, "string");
+        assert.deepEqual(variable.bytes, new Uint8Array([0x36, 0x00, 0x23, 0x42, 0x19, 0x20, 0x03, 0x00]));
+
+        // IND AFI 76: exactly 6 IDI digits, including two significant zeroes.
+        const fixed = X213NetworkAddress.fromString("76001234");
+        assert.notEqual(typeof fixed, "string");
+        assert.deepEqual(fixed.bytes, new Uint8Array([0x76, 0x00, 0x12, 0x34]));
+        assert.deepEqual(Array.from(fixed.idiDigits()), [0, 0, 1, 2, 3, 4]);
+    });
+
     it("should parse a decimal dsp", () => {
         const addr = X213NetworkAddress.fromString("X121+234219200300+d123456");
         assert.notEqual(typeof addr, "string", `Error was ${addr}`);

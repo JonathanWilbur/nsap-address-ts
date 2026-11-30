@@ -80,7 +80,8 @@ X.213 also says that the first byte of the <idp> may be hex,
 which RFC 1278 does not permit.
 */
 function decode_idp_only(s: string): X213NetworkAddress | NSAPAddressParseError {
-    if (!/\d+/.test(s.slice(2))) {
+    const idi = s.slice(2);
+    if (/[^0-9]/.test(idi)) {
         return "malformed";
     }
     const afi = decode_afi_from_str(s.slice(0, 2));
@@ -94,18 +95,22 @@ function decode_idp_only(s: string): X213NetworkAddress | NSAPAddressParseError 
         return "unrecognized_afi";
     }
     const idi_len_digits = schema.max_idi_len_digits;
-    if ((s.length - 2) > idi_len_digits) {
+    if (
+        idi.length > idi_len_digits
+        || (idi_len_digits > 0 && idi.length === 0)
+        || (schema.idi_len_exact && idi.length !== idi_len_digits)
+    ) {
         return "malformed";
     }
     const bcd_buf = new BCDBuffer();
     bcd_buf.push_byte(afi);
     const idi_pad = schema.leading_zeroes_in_idi ? 1 : 0;
-    let idi_deficit = Math.max(idi_len_digits - (s.length - 2), 0);
+    let idi_deficit = idi_len_digits - idi.length;
     while (idi_deficit > 0) {
         bcd_buf.push_nybble(idi_pad);
         idi_deficit -= 1;
     }
-    bcd_buf.push_str(s.slice(2));
+    bcd_buf.push_str(idi);
     if ((bcd_buf.i % 2) > 0) {
         bcd_buf.push_nybble(0xF);
     }
