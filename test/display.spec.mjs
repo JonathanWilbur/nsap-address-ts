@@ -127,4 +127,24 @@ describe("X213NetworkAddress.toString()", () => {
             assert.equal(addr.toString(), input, `Mismatch for ${input}`);
         }
     });
+
+    it("should display ISO/IEC 646 local DSPs with 'l' prefix and fall back to NS+ on invalid or non-RFC1278 characters", () => {
+        const valid = X213NetworkAddress.fromString("LOCAL++lasdf-1.2");
+        assert.notEqual(typeof valid, "string", `Error was ${valid}`);
+        assert.equal(valid.toString(), "LOCAL++lasdf-1.2");
+
+        // Invalid ISO/IEC 646 byte (0x99 -> null)
+        const invalidByte = new X213NetworkAddress(new Uint8Array([0x50, 0x99]));
+        assert.equal(invalidByte.toString(), "NS+5099");
+
+        // Valid ISO/IEC 646 space (0x00 -> ' ') and underscore (0x63 -> '_'), not in RFC 1278 <other>
+        const spaceByte = new X213NetworkAddress(new Uint8Array([0x50, 0x00]));
+        assert.equal(spaceByte.toString(), "NS+5000");
+        const underscoreByte = new X213NetworkAddress(new Uint8Array([0x50, 0x63]));
+        assert.equal(underscoreByte.toString(), "NS+5063");
+
+        // Empty ISO/IEC 646 DSP
+        const emptyDsp = new X213NetworkAddress(new Uint8Array([0x50]));
+        assert.equal(emptyDsp.toString(), "NS+50");
+    });
 });

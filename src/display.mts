@@ -207,11 +207,28 @@ export function fmt_naddr(
         }
     } else if (info.dsp_syntax === "iso646") {
         const dsp = naddr.getOctets().subarray(1 + idi_len_in_bytes);
-        const decoded = Array.from(dsp)
-            .map((b) => local_iso_iec_646_byte_to_char(b))
-            .join("")
-            ;
-        out += decoded;
+        if (dsp.length === 0) {
+            return naddr.toNSString();
+        }
+        let decoded = "";
+        for (const byte of dsp) {
+            const cp = local_iso_iec_646_byte_to_char(byte);
+            if (
+                cp === null
+                || !(
+                    (cp >= 0x30 && cp <= 0x39) // 0-9
+                    || (cp >= 0x41 && cp <= 0x5A) // A-Z
+                    || (cp >= 0x61 && cp <= 0x7A) // a-z
+                    || cp === 0x2B // '+'
+                    || cp === 0x2D // '-'
+                    || cp === 0x2E // '.'
+                )
+            ) {
+                return naddr.toNSString();
+            }
+            decoded += String.fromCharCode(cp);
+        }
+        out += "l" + decoded;
     }
     return out;
 }
