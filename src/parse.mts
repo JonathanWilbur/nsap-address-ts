@@ -32,8 +32,11 @@ function validate_hexstring(s: string, max_len: number): boolean {
     );
 }
 
-/** Convert a hexadecimal string to a Uint8Array */
-function fromHex(hex: string): Uint8Array {
+/** Convert a hexadecimal string to a Uint8Array, or null if malformed */
+function fromHex(hex: string): Uint8Array | null {
+    if (hex.length === 0 || (hex.length % 2) !== 0 || !/^[0-9a-fA-F]+$/.test(hex)) {
+        return null;
+    }
     if (typeof Uint8Array.fromHex === "function") {
         return Uint8Array.fromHex(hex);
     }
@@ -41,10 +44,7 @@ function fromHex(hex: string): Uint8Array {
     // This code can be removed in a few years once fromHex is widely supported.
     for (let i = 0; i < result.length; i++) {
         const j = i << 1;
-        const pair = hex.slice(j, j + 2).padEnd(2, '0');
-        if (!/^[0-9a-fA-F]{2}$/.test(pair)) {
-            throw new SyntaxError("Invalid hexadecimal string");
-        }
+        const pair = hex.slice(j, j + 2);
         result[i] = Number.parseInt(pair, 16);
     }
     return result;
@@ -201,7 +201,11 @@ function parse_url(idi: string, url: string): ParseResult {
 
 /** Parse the part that comes after "NS+" */
 function parse_ns_dsp(ns: string): ParseResult {
-    return new X213NetworkAddress(fromHex(ns));
+    const bytes = fromHex(ns);
+    if (!bytes) {
+        return "malformed";
+    }
+    return new X213NetworkAddress(bytes);
 }
 
 function parse_decimal_dsp(bcd_buf: BCDBuffer, dsp: string): ParseResult {
@@ -216,9 +220,13 @@ function parse_decimal_dsp(bcd_buf: BCDBuffer, dsp: string): ParseResult {
 }
 
 function parse_hexadecimal_dsp(idp: BCDBuffer, dsp: string): ParseResult {
+    const dspBytes = fromHex(dsp.slice(1));
+    if (!dspBytes) {
+        return "malformed";
+    }
     const out = new Uint8Array([
         ...idp.as_ref(),
-        ...fromHex(dsp.slice(1)),
+        ...dspBytes,
     ]);
     return new X213NetworkAddress(out);
 }
@@ -269,9 +277,13 @@ function parse_idp_and_dsp(idp: string, dsp: string, syntax: DSPSyntax): ParseRe
         bcd_buf.push_nybble(0xF);
     }
     // FIXME: Is this missing in the Rust version? I think the Rust version only encodes the DSP.
+    const dspBytes = fromHex(dsp);
+    if (!dspBytes) {
+        return "malformed";
+    }
     const out = new Uint8Array([
         ...bcd_buf.as_ref(),
-        ...fromHex(dsp),
+        ...dspBytes,
     ]);
     return new X213NetworkAddress(out);
 }
@@ -378,6 +390,9 @@ function parse_x25_dsp(
             return "malformed";
         }
         const cudf_or_pid_bytes = fromHex(hexstr);
+        if (!cudf_or_pid_bytes) {
+            return "malformed";
+        }
         // This is the CUDF/PID length field
         bcd_buf.push_digit_u8(cudf_or_pid_bytes.length + 0x30);
         // Then the CUDF/PID itself
@@ -410,6 +425,9 @@ function parse_ecma117_binary_dsp(
     const h1 = fromHex(d1);
     const h2 = fromHex(d2);
     const h3 = fromHex(d3);
+    if (!h1 || !h2 || !h3) {
+        return "malformed";
+    }
     const out = new Uint8Array([
         ...bcd_buf.as_ref(),
         ...h1,

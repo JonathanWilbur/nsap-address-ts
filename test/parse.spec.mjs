@@ -231,4 +231,23 @@ describe("parsing", () => {
         const addr = X213NetworkAddress.fromString("PSTN+8881235050+ECMA-117-Decimal+1+35492+128");
         assert.equal(addr, "malformed");
     });
+
+    it("should return malformed instead of throwing on invalid or odd-length hex strings", () => {
+        const invalidHexInputs = [
+            "NS+ZZZZ",
+            "NS+12345",
+            "X121+234219200300+xZZZZ",
+            "X121+234219200300+x123",
+            "36234219200300+ZZZZ",
+            "36234219200300+123",
+            "36234219200300+",
+            "TELEX+00728722+X.25(80)+02+123+PID+ZZZZ",
+            "DCC+840+ECMA-117-Binary+ZZZZ+1234+ab",
+            "DCC+840+ECMA-117-Binary+dead+123+ab",
+            "DCC+840+ECMA-117-Binary+dead+1234+ZZ",
+        ];
+        for (const input of invalidHexInputs) {
+            assert.equal(X213NetworkAddress.fromString(input), "malformed", `Expected malformed for ${input}`);
+        }
+    });
 });
