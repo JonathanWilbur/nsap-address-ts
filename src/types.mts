@@ -8,6 +8,8 @@ import {
     get_nsap_address_schema,
     ITOT_OVER_IPV4_DEFAULT_PORT,
     RFC_1277_PREFIX,
+    RFC_1277_WELL_KNOWN_NETWORK_INTL_X25,
+    RFC_1277_WELL_KNOWN_NETWORK_JANET,
     type X213NetworkAddressInfo,
 } from "./data.mjs";
 import { BCDBuffer } from "./bcd.mjs";
@@ -391,28 +393,57 @@ export class X213NetworkAddress {
      */
     public getRfc1277Socket(): Rfc1277SocketInfo | undefined {
         const octets = this.getOctets();
+        if (octets.length < RFC_1277_PREFIX.length + 1) {
+            return undefined;
+        }
         const prefix = octets.subarray(0, RFC_1277_PREFIX.length);
         if (!uint8ArrayCompare(prefix, new Uint8Array(RFC_1277_PREFIX))) {
             return undefined;
         }
-        const dsp = octets.slice(RFC_1277_PREFIX.length + 1);
-        if (dsp.length < 6) {
+        const network = octets[5]!;
+        if (
+            network === RFC_1277_WELL_KNOWN_NETWORK_INTL_X25
+            || network === RFC_1277_WELL_KNOWN_NETWORK_JANET
+            || ((network & 0xF0) >> 4) > 9
+            || (network & 0x0F) > 9
+        ) {
+            return undefined;
+        }
+        const dsp = octets.subarray(RFC_1277_PREFIX.length + 1);
+        let expected_digits: number;
+        if (dsp.length === 6) {
+            expected_digits = 12;
+        } else if (dsp.length === 9) {
+            if ((dsp[8]! & 0x0F) !== 0x0F) {
+                return undefined;
+            }
+            expected_digits = 17;
+        } else if (dsp.length === 11) {
+            expected_digits = 22;
+        } else {
             return undefined;
         }
         const bcd_buf = new BCDBuffer(dsp);
         const bcd = Array.from(bcd_buf.iter_digits(false, false, false, false));
-        if (bcd.length < 12) {
+        if (bcd.length !== expected_digits) {
             return undefined;
         }
-        // FIXME: Why did I do this this way in the Rust crate? Why create strings?
+        for (const digit of bcd) {
+            if (digit > 9) {
+                return undefined;
+            }
+        }
         const oct1 = (bcd[0]! * 100) + (bcd[1]! * 10) + bcd[2]!;
         const oct2 = (bcd[3]! * 100) + (bcd[4]! * 10) + bcd[5]!;
         const oct3 = (bcd[6]! * 100) + (bcd[7]! * 10) + bcd[8]!;
         const oct4 = (bcd[9]! * 100) + (bcd[10]! * 10) + bcd[11]!;
+        if (oct1 > 255 || oct2 > 255 || oct3 > 255 || oct4 > 255) {
+            return undefined;
+        }
         const ip = [oct1, oct2, oct3, oct4] satisfies Ipv4Address;
-        if (dsp.length < 9) {
+        if (dsp.length === 6) {
             return [
-                octets[5]!,
+                network,
                 ip,
                 ITOT_OVER_IPV4_DEFAULT_PORT,
                 DEFAULT_ITOT_TRANSPORT_SET,
@@ -425,10 +456,12 @@ export class X213NetworkAddress {
             + (bcd[15]! * 10)
             + (bcd[16]!)
         );
-        if (dsp.length < 11) {
-            // FIXME: In the Rust crate, you return the default port here.
+        if (port > 65535) {
+            return undefined;
+        }
+        if (dsp.length === 9) {
             return [
-                octets[5]!,
+                network,
                 ip,
                 port,
                 DEFAULT_ITOT_TRANSPORT_SET,
@@ -441,7 +474,10 @@ export class X213NetworkAddress {
             + (bcd[20]! * 10)
             + (bcd[21]!)
         );
-        return [octets[5]!, ip, port, tset];
+        if (tset > 65535) {
+            return undefined;
+        }
+        return [network, ip, port, tset];
     }
 
     /**

@@ -214,4 +214,51 @@ describe("X213NetworkAddress", () => {
             assert.deepEqual(Array.from(addr.dspDigits()), expected, `Mismatch for ${input}`);
         }
     });
+
+    it("getRfc1277Socket() should reject X.25(80) and non-BCD network prefixes, and allow custom BCD prefixes", () => {
+        const janet = X213NetworkAddress.fromString("TELEX+00728722+X.25(80)+02+00002340555+CUDF+892796");
+        assert.notEqual(typeof janet, "string");
+        assert.equal(janet.getRfc1277Socket(), undefined);
+
+        const intlX25 = new X213NetworkAddress(new Uint8Array([0x54, 0, 0x72, 0x87, 0x22, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x06]));
+        assert.equal(intlX25.getRfc1277Socket(), undefined);
+
+        for (const badPrefix of [0x0A, 0xA0, 0xFF]) {
+            const invalid = new X213NetworkAddress(new Uint8Array([0x54, 0, 0x72, 0x87, 0x22, badPrefix, 0x01, 0x00, 0x00, 0x00, 0x00, 0x06]));
+            assert.equal(invalid.getRfc1277Socket(), undefined);
+        }
+
+        for (const prefix of [0x03, 0x06, 0x10, 0x11, 0x99]) {
+            const valid = X213NetworkAddress.fromSocketAddress(prefix, [10, 0, 0, 6], 102);
+            assert.deepEqual(valid.getRfc1277Socket(), [prefix, [10, 0, 0, 6], 102, 1]);
+        }
+    });
+
+    it("getRfc1277Socket() should reject early 0xF, non-BCD nybbles, out-of-range values, and invalid lengths", () => {
+        const invalidCases = [
+            // Early 0xF in port (previously produced port = NaN)
+            new Uint8Array([0x54, 0, 0x72, 0x87, 0x22, 3, 1, 0, 0, 0, 0, 6, 0x1F, 0, 0]),
+            // Early 0xF in tset (previously produced tset = NaN)
+            new Uint8Array([0x54, 0, 0x72, 0x87, 0x22, 3, 1, 0, 0, 0, 0, 6, 0, 0, 0x9F, 0, 2]),
+            // 9-byte DSP without 0xF padding nybble
+            new Uint8Array([0x54, 0, 0x72, 0x87, 0x22, 3, 1, 0, 0, 0, 0, 6, 0, 0, 0x90]),
+            // Non-BCD nybble 0xA in IP
+            new Uint8Array([0x54, 0, 0x72, 0x87, 0x22, 3, 0x1A, 0, 0, 0, 0, 6]),
+            // IP octet > 255 (256.0.0.6)
+            new Uint8Array([0x54, 0, 0x72, 0x87, 0x22, 3, 0x25, 0x60, 0, 0, 0, 6]),
+            // Port > 65535 (65536)
+            new Uint8Array([0x54, 0, 0x72, 0x87, 0x22, 3, 1, 0, 0, 0, 0, 6, 0x65, 0x53, 0x6F]),
+            // tset > 65535 (65536)
+            new Uint8Array([0x54, 0, 0x72, 0x87, 0x22, 3, 1, 0, 0, 0, 0, 6, 0, 0, 0x96, 0x55, 0x36]),
+            // Invalid DSP lengths: 7, 8, 10, 12 bytes
+            new Uint8Array([0x54, 0, 0x72, 0x87, 0x22, 3, 1, 0, 0, 0, 0, 6, 0]),
+            new Uint8Array([0x54, 0, 0x72, 0x87, 0x22, 3, 1, 0, 0, 0, 0, 6, 0, 0]),
+            new Uint8Array([0x54, 0, 0x72, 0x87, 0x22, 3, 1, 0, 0, 0, 0, 6, 0, 0, 0x90, 0]),
+            new Uint8Array([0x54, 0, 0x72, 0x87, 0x22, 3, 1, 0, 0, 0, 0, 6, 0, 0, 0x90, 0, 2, 0]),
+        ];
+        for (const bytes of invalidCases) {
+            const addr = new X213NetworkAddress(bytes);
+            assert.equal(addr.getRfc1277Socket(), undefined);
+        }
+    });
 });
