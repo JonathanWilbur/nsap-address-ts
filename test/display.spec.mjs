@@ -147,4 +147,27 @@ describe("X213NetworkAddress.toString()", () => {
         const emptyDsp = new X213NetworkAddress(new Uint8Array([0x50]));
         assert.equal(emptyDsp.toString(), "NS+50");
     });
+
+    it("should display non-standard AFIs in toString() and fall back to NS+ in toRfc1278String()", () => {
+        const ind = X213NetworkAddress.fromString("IND+123456+d7890");
+        assert.notEqual(typeof ind, "string");
+        assert.equal(ind.toString(), "IND+123456+d7890");
+        assert.equal(ind.toRfc1278String(), "NS+761234567890");
+
+        const icp = X213NetworkAddress.fromString("ICP+1234+d5678");
+        assert.notEqual(typeof icp, "string");
+        assert.equal(icp.toString(), "ICP+1234+d5678");
+        assert.equal(icp.toRfc1278String(), "NS+3412345678");
+
+        const url = X213NetworkAddress.fromNonOsiUrl("https://example.com");
+        assert.notEqual(typeof url, "string");
+        assert.equal(url.toString(), "URL+0001+https://example.com");
+        assert.equal(url.toRfc1278String(), url.toNSString());
+
+        // URL containing '_' cannot use URL+ syntax and must fall back to NS+ in both modes
+        const urlWithUnderscore = X213NetworkAddress.fromNonOsiUrl("https://example.com/a_b");
+        assert.notEqual(typeof urlWithUnderscore, "string");
+        assert.equal(urlWithUnderscore.toString(), urlWithUnderscore.toNSString());
+        assert.equal(urlWithUnderscore.toRfc1278String(), urlWithUnderscore.toNSString());
+    });
 });

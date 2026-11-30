@@ -172,7 +172,9 @@ export function fmt_naddr(
     conclusion is that <afi> always refers to the individual AFI, so we use the
     NS+<hex> syntax whenever the group AFI is used to clear any ambiguity. */
     let cant_display: boolean =
-        (is_non_standard && !(only_standard)) || is_group_afi(naddr.afi());
+        (info.network_type === "url")
+        || (is_non_standard && only_standard)
+        || is_group_afi(naddr.afi());
     if (cant_display) {
         return naddr.toNSString();
     }
