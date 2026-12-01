@@ -98,8 +98,8 @@ describe("X213NetworkAddress.toString()", () => {
 
     it("should preserve valid Unicode and leading BOM bytes when displaying URLs", () => {
         for (const url of ["https://example.com/π/🙂+test", "\uFEFFhttps://example.com", "\uFFFD"]) {
-            const addr = X213NetworkAddress.fromNonOsiUrl(url);
-            assert.notEqual(typeof addr, "string");
+            // Construct raw bytes to test display independently of URL validation.
+            const addr = new X213NetworkAddress(new Uint8Array([0xFF, 0x00, 0x01, ...new TextEncoder().encode(url)]));
             assert.equal(addr.toString(), `URL+0001+${url}`);
             const parsed = X213NetworkAddress.fromString(addr.toString());
             assert.notEqual(typeof parsed, "string", `Error was ${parsed}`);

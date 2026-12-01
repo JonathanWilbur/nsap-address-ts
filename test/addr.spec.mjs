@@ -90,6 +90,47 @@ describe("X213NetworkAddress", () => {
         assert.equal(naddr.toString(), "IP6+1122:3344:5566:7788:99AA:BBCC:DDEE:FF00");
     });
 
+    it("should reject malformed IP addresses without throwing", () => {
+        for (const ip of [
+            null,
+            undefined,
+            [],                     // Neither IPv4 nor IPv6.
+            [1, 2, 3],              // Too short for IPv4.
+            [1, 2, 3, 4, 5, 6],    // Between IPv4 and IPv6 lengths.
+            new Array(17).fill(0),  // Too long for IPv6.
+            new Array(4),           // Missing octets in a sparse array.
+            [-1, 0, 0, 1],         // Negative octet.
+            [256, 0, 0, 1],        // Octet exceeds 255.
+            [1.5, 0, 0, 1],        // Fractional octet.
+            [NaN, 0, 0, 1],
+            [Infinity, 0, 0, 1],
+            ["127", 0, 0, 1],      // Numeric strings are not octets.
+        ]) {
+            assert.equal(X213NetworkAddress.fromIpAddress(ip), "malformed");
+        }
+        for (const create of [X213NetworkAddress.fromIpv4Address, X213NetworkAddress.fromIpv6Address]) {
+            assert.equal(create(null), "malformed");
+            assert.equal(create(undefined), "malformed");
+        }
+        assert.equal(X213NetworkAddress.fromIpv4Address(new Array(16).fill(0)), "malformed");
+        assert.equal(X213NetworkAddress.fromIpv6Address([127, 0, 0, 1]), "malformed");
+        assert.equal(X213NetworkAddress.fromIpv4Address([256, 0, 0, 1]), "malformed");
+        assert.equal(X213NetworkAddress.fromIpv6Address([...new Array(15).fill(0), -1]), "malformed");
+        assert.equal(X213NetworkAddress.fromIpv6Address(new Array(16)), "malformed");
+    });
+
+    it("should preserve valid IPv4 and IPv6 octets at their boundaries", () => {
+        for (const ip of [
+            [0, 255, 0, 255],
+            new Uint8Array([127, 0, 0, 1]),
+            [0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255],
+        ]) {
+            const addr = X213NetworkAddress.fromIpAddress(ip);
+            assert.notEqual(typeof addr, "string");
+            assert.deepEqual(addr.getIpAddress(), Array.from(ip));
+        }
+    });
+
     it("should return undefined from getIpAddress if the ip type is not recognized", () => {
         const bytes = new Uint8Array([
             AFI_IANA_ICP_BIN,
@@ -159,17 +200,45 @@ describe("X213NetworkAddress", () => {
 
     it("should preserve valid Unicode and a leading BOM in URL address bytes", () => {
         for (const url of ["https://example.com/π/🙂", "\uFEFFhttps://example.com", "\uFFFD"]) {
-            const addr = X213NetworkAddress.fromNonOsiUrl(url);
-            assert.notEqual(typeof addr, "string");
+            // Construct raw bytes to test decoding independently of URL validation.
+            const addr = new X213NetworkAddress(new Uint8Array([0xFF, 0x00, 0x01, ...new TextEncoder().encode(url)]));
             assert.equal(addr.getUrl(), url);
         }
     });
 
-    it("should fail to return a url from getUrl if the nsap length is too short", () => {
-        const url = "https://wildboarsoftware.com/x500directory";
-        const naddr1 = new X213NetworkAddress(new Uint8Array([0xFF, 0x00, 0x01, 0x65]));
-        const output1 = naddr1.getUrl();
-        assert.equal(output1, undefined);
+    it("should return short nonempty URL payloads but not empty or truncated ones", () => {
+        for (const bytes of [[0xFF], [0xFF, 0x00], [0xFF, 0x00, 0x01]]) {
+            assert.equal(new X213NetworkAddress(new Uint8Array(bytes)).getUrl(), undefined);
+        }
+        const addr = new X213NetworkAddress(new Uint8Array([0xFF, 0x00, 0x01, 0x65]));
+        assert.equal(addr.getUrl(), "e");
+    });
+
+    it("should validate URLs when constructing URL addresses", () => {
+        for (const [create, idi] of [
+            [X213NetworkAddress.fromItotUrl, 0],
+            [X213NetworkAddress.fromNonOsiUrl, 1],
+        ]) {
+            for (const url of [
+                "", "a", "ab", "/relative", "https://", "not a URL",
+                "https://bad host", "https://example.com/\n",
+                "https://example.com/\uD800", null, undefined, 42,
+            ]) {
+                assert.equal(create(url), "malformed", String(url));
+            }
+            for (const url of [
+                "x:",                       // A valid two-character absolute URL.
+                "tcp://127.0.0.1",
+                "itot://127.0.0.1:102",
+                "https://example.com/π/🙂",
+            ]) {
+                const addr = create(url);
+                assert.notEqual(typeof addr, "string", `Error for ${url}: ${addr}`);
+                assert.equal(addr.bytes[0], 0xFF);
+                assert.equal(addr.bytes[2], idi);
+                assert.equal(addr.getUrl(), url);
+            }
+        }
     });
 
     it("should return network socket info with port but no transport set", () => {

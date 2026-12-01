@@ -333,8 +333,9 @@ export class X213NetworkAddress {
      * @summary Get the encoded URL
      * @description
      * 
-     * This function returns the URL encoded in the NSAP address, assuming the
-     * AFI is `0xFF`, as defined in ITU-T Rec. X.519.
+     * This function returns the UTF-8 URL payload encoded in the NSAP address,
+     * assuming the AFI is `0xFF`, as defined in ITU-T Rec. X.519. It does not
+     * validate the URL syntax.
      * 
      * @returns the URL as a `string`, or `undefined` if this NSAP does not
      *  encode a URL or its URL bytes are not valid UTF-8.
@@ -342,8 +343,7 @@ export class X213NetworkAddress {
      */
     public getUrl(): string | undefined {
         const octets = this.getOctets();
-        // It couldn't be a valid URL in two characters, AFAIK.
-        if ((octets.length <= 5) || (octets[0] != AFI_URL)) {
+        if ((octets.length <= 3) || (octets[0] != AFI_URL)) {
             return undefined;
         }
         return decode_utf8(octets.subarray(3));
@@ -522,6 +522,15 @@ export class X213NetworkAddress {
      * @function
      */
     public static fromIpAddress(ip: Ipv4Address | Ipv6Address): X213NetworkAddress | NSAPAddressParseError {
+        if (!ip || (ip.length !== 4 && ip.length !== 16)) {
+            return "malformed";
+        }
+        for (let i = 0; i < ip.length; i++) {
+            const octet = ip[i]!;
+            if (!Number.isInteger(octet) || octet < 0 || octet > 255) {
+                return "malformed";
+            }
+        }
         // IANA ICP NSAP addresses are always 20 bytes
         const out = new Uint8Array(20);
         out[0] = AFI_IANA_ICP_BIN;
@@ -539,6 +548,9 @@ export class X213NetworkAddress {
      * @function
      */
     public static fromIpv4Address(ip: Ipv4Address): X213NetworkAddress | NSAPAddressParseError {
+        if (!ip || ip.length !== 4) {
+            return "malformed";
+        }
         return X213NetworkAddress.fromIpAddress(ip);
     }
 
@@ -550,6 +562,9 @@ export class X213NetworkAddress {
      * @function
      */
     public static fromIpv6Address(ip: Ipv6Address): X213NetworkAddress | NSAPAddressParseError {
+        if (!ip || ip.length !== 16) {
+            return "malformed";
+        }
         return X213NetworkAddress.fromIpAddress(ip);
     }
 
@@ -563,6 +578,14 @@ export class X213NetworkAddress {
      * @private
      */
     private static fromUrl(url: string, idi_byte_2: number): X213NetworkAddress | NSAPAddressParseError {
+        if (typeof url !== "string" || /[\u0000-\u0020\u007F]/.test(url)) {
+            return "malformed";
+        }
+        try {
+            new URL(url);
+        } catch {
+            return "malformed";
+        }
         const urlBytes = new TextEncoder().encode(url);
         const out = new Uint8Array(3 + urlBytes.length);
         out[0] = AFI_URL;
@@ -574,7 +597,7 @@ export class X213NetworkAddress {
 
     /**
      * @summary Create a new X.519 ITOT URL NSAP address from a URL
-     * @param url The URL to create an NSAP address from.
+     * @param url The absolute URL to create an NSAP address from.
      * @returns The NSAP address, or an error if the URL is not a valid URL.
      * @static
      * @function
@@ -585,7 +608,7 @@ export class X213NetworkAddress {
 
     /**
      * @summary Create a new X.519 Non-OSI (LDAP, IDM, etc.) URL NSAP address from a URL
-     * @param url The URL to create an NSAP address from.
+     * @param url The absolute URL to create an NSAP address from.
      * @returns The NSAP address, or an error if the URL is not a valid URL.
      * @static
      * @function
