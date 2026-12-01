@@ -94,6 +94,10 @@ export function fmt_naddr(
     if (!only_standard && octets[0] == AFI_IANA_ICP_BIN && octets.length == 20) {
         const icp = octets.subarray(1, 3);
         if ((icp[0] === IANA_ICP_IDI_IPV6[0]) && (icp[1] === IANA_ICP_IDI_IPV6[1])) {
+            // IP6+ has no way to represent the selector in the final octet.
+            if (octets[19] !== 0) {
+                return naddr.toNSString();
+            }
             const h = Array.from(octets)
                 .slice(3, 19)
                 .map((b) => b.toString(16).toUpperCase().padStart(2, '0'))
@@ -104,6 +108,10 @@ export function fmt_naddr(
             return `IP6+${s1}:${s2}`;
         }
         if ((icp[0] === IANA_ICP_IDI_IPV4[0]) && (icp[1] === IANA_ICP_IDI_IPV4[1])) {
+            // RFC 4548 leaves the 13 octets after IPv4 application-specific.
+            if (octets.subarray(7).some((byte) => byte !== 0)) {
+                return naddr.toNSString();
+            }
             return `IP4+${octets[3]}.${octets[4]}.${octets[5]}.${octets[6]}`;
         }
     }

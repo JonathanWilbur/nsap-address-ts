@@ -149,6 +149,49 @@ describe("X213NetworkAddress.toString()", () => {
         assert.equal(result, "IP4+192.168.1.100");
     });
 
+    it("should preserve all RFC 4548 IPv4 trailing octets", () => {
+        const ip = [192, 168, 1, 100];
+        const normal = X213NetworkAddress.fromIpv4Address(ip);
+        assert.notEqual(typeof normal, "string");
+        assert.equal(normal.toString(), "IP4+192.168.1.100");
+
+        // Each of the 13 application-specific trailing octets may carry data.
+        for (let i = 7; i < 20; i++) {
+            const bytes = normal.bytes.slice();
+            bytes[i] = 1;
+            const addr = new X213NetworkAddress(bytes);
+            assert.deepEqual(addr.getIpAddress(), ip);
+            for (const text of [addr.toString(), addr.toRfc1278String()]) {
+                assert.equal(text, addr.toNSString(), `trailing octet ${i}`);
+                const parsed = X213NetworkAddress.fromString(text);
+                assert.notEqual(typeof parsed, "string", `Error was ${parsed}`);
+                assert.deepEqual(parsed.bytes, bytes);
+            }
+        }
+    });
+
+    it("should preserve the RFC 4548 IPv6 selector", () => {
+        const ip = [
+            0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
+            0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x01,
+        ];
+        const normal = X213NetworkAddress.fromIpv6Address(ip);
+        assert.notEqual(typeof normal, "string");
+        // The final IPv6 octet is nonzero, but the selector is zero.
+        assert.equal(normal.toString(), "IP6+1122:3344:5566:7788:99AA:BBCC:DDEE:FF01");
+
+        const bytes = normal.bytes.slice();
+        bytes[19] = 1; // The selector is separate from the 16-byte IPv6 address.
+        const addr = new X213NetworkAddress(bytes);
+        assert.deepEqual(addr.getIpAddress(), ip);
+        for (const text of [addr.toString(), addr.toRfc1278String()]) {
+            assert.equal(text, addr.toNSString());
+            const parsed = X213NetworkAddress.fromString(text);
+            assert.notEqual(typeof parsed, "string", `Error was ${parsed}`);
+            assert.deepEqual(parsed.bytes, bytes);
+        }
+    });
+
     it("should preserve leading zeroes when displaying decimal DSPs", () => {
         const cases = [
             ["X121+234219200300+d000123", "X121+234219200300+d000123"],
