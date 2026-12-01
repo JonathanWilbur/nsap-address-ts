@@ -18,9 +18,12 @@
  * Convert an ISO/IEC 646 byte encoded per ITU-T Rec. X.213 to a UTF-8 code point
  *
  * Returns a `null` if the byte does not encode a permitted character.
- * Permitted characters are those from ASCII code points 32 to 127, inclusively.
+ * Permitted characters are those from ASCII code points 32 to 126, inclusively.
  */
 export function local_iso_iec_646_byte_to_char(b: number): number | null {
+    if (!Number.isInteger(b) || b < 0 || b > 0xFF) {
+        return null;
+    }
     const ones = b & 0x0F;
     const tens = (b & 0xF0) >> 4;
     if (ones > 9 || tens > 9) {
@@ -28,7 +31,7 @@ export function local_iso_iec_646_byte_to_char(b: number): number | null {
     }
     const cc: number = (tens * 10) + ones;
     // Out of precaution, this library additionally prohibits code point 127
-    // (`ESC`). This is a control character, and I think it was the ITU's
+    // (`DEL`). This is a control character, and I think it was the ITU's
     // intention to forbid this character from the encoding as well.
     if (cc >= 95) {
         return null;
@@ -40,19 +43,19 @@ export function local_iso_iec_646_byte_to_char(b: number): number | null {
  * Convert a UTF-8 code point to an ISO/IEC 646 byte per ITU-T Rec. X.213
  *
  * Returns `null` if the code point `c` is not a permitted character.
- * Permitted characters are those from ASCII code points 32 to 127, inclusively.
+ * Permitted characters are those from ASCII code points 32 to 126, inclusively.
  *
  * Out of precaution, this library additionally prohibits code point 127
- * (`ESC`). This is a control character, and I think it was the ITU's
+ * (`DEL`). This is a control character, and I think it was the ITU's
  * intention to forbid this character from the encoding as well.
  */
 export function char_to_local_iso_iec_646_byte(c: number): number | null {
-    if (c < 0x20 || c > 0x7E) {
+    if (!Number.isInteger(c) || c < 0x20 || c > 0x7E) {
         return null;
     }
     let cc = c - 32;
     let ones: number = cc % 10;
-    let tens: number = cc / 10;
+    let tens: number = Math.floor(cc / 10);
     let b: number = (tens << 4) + ones;
     return b;
 }
