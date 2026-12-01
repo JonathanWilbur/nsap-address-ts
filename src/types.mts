@@ -501,6 +501,9 @@ export class X213NetworkAddress {
      * This function parses a string into an NSAP address according to the
      * syntax defined in
      * [IETF RFC 1278](https://datatracker.ietf.org/doc/html/rfc1278).
+     * RFC-1006 hostnames return `resolve_dns`; callers must resolve them to
+     * IPv4 addresses and parse one address per result. Numeric-only hostnames
+     * are treated as IPv4 candidates and must be valid dotted IPv4 addresses.
      * 
      * @param str The string to parse into an NSAP address.
      * @returns The NSAP address, or an error if the string is not a valid NSAP

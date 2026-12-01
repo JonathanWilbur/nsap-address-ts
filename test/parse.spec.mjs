@@ -292,6 +292,49 @@ describe("parsing", () => {
         assert.equal(addr, "malformed");
     });
 
+    it("should signal when an RFC-1006 hostname needs DNS resolution", () => {
+        const base = "TELEX+00728722+RFC-1006+03+";
+        for (const host of [
+            "twg.com",             // RFC 1278's domain-name example.
+            "EXAMPLE.com.",        // Case-insensitive absolute DNS name.
+            "host-name",           // Single-label hostname.
+            "10a.20b.30c.40d",    // Digit-prefixed labels are not IPv4 octets.
+            "xn--bcher-kva.example", // Internationalized name in ASCII form.
+        ]) {
+            for (const suffix of ["", "+80", "+80+2"]) {
+                assert.equal(X213NetworkAddress.fromString(base + host + suffix), "resolve_dns", host + suffix);
+            }
+        }
+        // IP4+ is a numeric-only shorthand, not the RFC-1006 hostname form.
+        assert.equal(X213NetworkAddress.fromString("IP4+twg.com"), "malformed");
+    });
+
+    it("should reject malformed RFC-1006 hosts and fields instead of requesting DNS", () => {
+        const base = "TELEX+00728722+RFC-1006+03+";
+        for (const host of [
+            "10.0.0",              // Incomplete numeric IPv4-like input.
+            "999.0.0.1",          // IPv4 octet exceeds 255.
+            "10.0.0.0000",        // IPv4 octet exceeds three digits.
+            "twg..com",           // Empty DNS label.
+            ".twg.com",           // Empty leading DNS label.
+            "twg.com..",          // More than one trailing dot.
+            "-twg.com",           // DNS label starts with a hyphen.
+            "twg-.com",           // DNS label ends with a hyphen.
+            "twg_.com",           // Underscore is not an RFC 1278 domain character.
+            "a".repeat(64) + ".com", // DNS label exceeds 63 characters.
+        ]) {
+            assert.equal(X213NetworkAddress.fromString(base + host), "malformed", host);
+        }
+        for (const suffix of ["+abc", "+65536", "+80+", "+80+65536", "+80+2+"]) {
+            assert.equal(X213NetworkAddress.fromString(base + "twg.com" + suffix), "malformed", suffix);
+        }
+        // This IDP and the requested port/tset cannot fit in 20 octets.
+        assert.equal(
+            X213NetworkAddress.fromString("ISDN+123456789012345+RFC-1006+03+twg.com+80+1"),
+            "malformed",
+        );
+    });
+
     it("should fail to parse RFC-1006 with an empty port", () => {
         const addr = X213NetworkAddress.fromString("TELEX+00728722+RFC-1006+03+10.0.0.6++2");
         assert.equal(addr, "malformed");
@@ -574,7 +617,6 @@ describe("parsing", () => {
             "IP4+ 10.0.0.6",
             "IP4+10.0.0.6:8080",
             "IP4+00010.0.0.6",
-            "TELEX+00728722+RFC-1006+03+10a.20b.30c.40d",
             "TELEX+00728722+RFC-1006+03+10.0.0.6+80abc",
             "TELEX+00728722+RFC-1006+03+10.0.0.6+80_evil",
             "TELEX+00728722+RFC-1006+03+10.0.0.6+-0",

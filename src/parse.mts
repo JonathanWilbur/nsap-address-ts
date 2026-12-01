@@ -384,6 +384,18 @@ function parse_ipv4(ip: string): Ipv4Address | null {
     return numbers as Ipv4Address;
 }
 
+/** Check for a DNS hostname without treating malformed numeric IPs as names. */
+function is_dns_hostname(name: string): boolean {
+    const hostname = name.endsWith(".") ? name.slice(0, -1) : name;
+    if (!hostname || hostname.length > 253 || /^[0-9.]+$/.test(hostname)) {
+        return false;
+    }
+    return hostname.split(".").every((label) => (
+        label.length <= 63
+        && /^[0-9a-zA-Z](?:[0-9a-zA-Z-]*[0-9a-zA-Z])?$/.test(label)
+    ));
+}
+
 // "RFC-1006" "+" <prefix> "+" <ip> [ "+" <port> [ "+" <tset> ]]
 function parse_rfc_1006_dsp(
     bcd_buf: BCDBuffer,
@@ -396,9 +408,6 @@ function parse_rfc_1006_dsp(
         return "malformed";
     }
     const ip = parse_ipv4(ipstr);
-    if (!ip) {
-        return "malformed";
-    }
     let port: number | undefined;
     if (typeof portstr === "string") {
         if (!/^[0-9]+$/.test(portstr)) {
@@ -427,6 +436,9 @@ function parse_rfc_1006_dsp(
     );
     if ((bcd_buf.i + needed_nybbles) > (bcd_buf.bytes.length * 2)) {
         return "malformed";
+    }
+    if (!ip) {
+        return is_dns_hostname(ipstr) ? "resolve_dns" : "malformed";
     }
     bcd_buf.push_str(prefix);
     ip
