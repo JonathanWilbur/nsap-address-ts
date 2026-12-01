@@ -174,6 +174,47 @@ describe("X213NetworkAddress", () => {
         assert.equal(tset, DEFAULT_ITOT_TRANSPORT_SET);
     });
 
+    it("should default an omitted port to 102 when a transport set is supplied", () => {
+        const ip = [10, 0, 0, 6];
+        for (const tset of [0, 1, 2, 65535]) {
+            const addr = X213NetworkAddress.fromSocketAddress(0x03, ip, undefined, tset);
+            assert.deepEqual(addr.getRfc1277Socket(), [0x03, ip, 102, tset]);
+        }
+    });
+
+    it("should accept socket field boundaries without changing their values", () => {
+        const ip = [0, 255, 0, 255];
+        for (const [network, port, tset] of [[0x00, 0, 0], [0x99, 65535, 65535]]) {
+            const addr = X213NetworkAddress.fromSocketAddress(network, ip, port, tset);
+            assert.deepEqual(addr.getRfc1277Socket(), [network, ip, port, tset]);
+        }
+    });
+
+    it("should reject invalid socket address fields", () => {
+        const ip = [10, 0, 0, 6];
+        for (const network of [-1, 256, 0x0A, 0xA0, NaN, Infinity, 1.5, "03"]) {
+            assert.throws(() => X213NetworkAddress.fromSocketAddress(network, ip), RangeError);
+        }
+        for (const invalidIp of [
+            null,
+            [10, 0, 0],
+            [10, 0, 0, 6, 1],
+            new Array(4),
+            [10, 0, 0, -1],
+            [10, 0, 0, 256],
+            [10, 0, 0, 1.5],
+            [10, 0, 0, NaN],
+            [10, 0, 0, Infinity],
+            [10, 0, 0, "6"],
+        ]) {
+            assert.throws(() => X213NetworkAddress.fromSocketAddress(0x03, invalidIp), RangeError);
+        }
+        for (const invalid of [-1, 65536, 1.5, NaN, Infinity, null, "102"]) {
+            assert.throws(() => X213NetworkAddress.fromSocketAddress(0x03, ip, invalid), RangeError);
+            assert.throws(() => X213NetworkAddress.fromSocketAddress(0x03, ip, 102, invalid), RangeError);
+        }
+    });
+
     it("should not return network socket info if the nsap has a short dsp", () => {
         const naddr = X213NetworkAddress.fromSocketAddress(3, [0xFF, 11, 0, 128]);
         const naddr2 = new X213NetworkAddress(naddr.bytes.subarray(0, naddr.bytes.length - 1));

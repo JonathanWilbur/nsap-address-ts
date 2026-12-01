@@ -585,28 +585,48 @@ export class X213NetworkAddress {
      * Note that this only supports IPv4 due to the defined syntax; IPv6 is not
      * supported.
      *
-     * @param network The network number.
+     * @param network The two-digit network prefix as a packed BCD byte (e.g., `0x03`).
      * @param ip The IPv4 address.
-     * @param port The port number.
+     * @param port The port number; defaults to 102.
      * @param tset The transport set number, which is optional
-     * @returns The NSAP address, or an error if the socket address is not a valid socket address.
+     * @returns The NSAP address.
+     * @throws {RangeError} If the prefix, IP octets, port, or transport set is invalid.
      * @static
      * @function
      */
     public static fromSocketAddress(
         network: number,
         ip: Ipv4Address,
-        port: number,
+        port: number = ITOT_OVER_IPV4_DEFAULT_PORT,
         tset?: number,
     ): X213NetworkAddress {
+        if (
+            !Number.isInteger(network)
+            || network < 0 || network > 0xFF
+            || (network >> 4) > 9 || (network & 0x0F) > 9
+        ) {
+            throw new RangeError("Expected a two-digit packed BCD network prefix");
+        }
+        if (
+            !Array.isArray(ip)
+            || ip.length !== 4
+            || Array.from(ip).some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255)
+        ) {
+            throw new RangeError("Expected four unsigned 8-bit IPv4 octets");
+        }
+        if (!Number.isInteger(port) || port < 0 || port > 65535) {
+            throw new RangeError("Expected an unsigned 16-bit port");
+        }
+        if (tset !== undefined && (!Number.isInteger(tset) || tset < 0 || tset > 65535)) {
+            throw new RangeError("Expected an unsigned 16-bit transport set");
+        }
         let bcd_buf = new BCDBuffer();
         ip
             .map((o) => u8_to_decimal_bytes(o))
             .forEach((dec_oct) => bcd_buf.push_ascii_bytes(dec_oct));
         if (
             (
-                (typeof port === "number")
-                && (port != ITOT_OVER_IPV4_DEFAULT_PORT)
+                port != ITOT_OVER_IPV4_DEFAULT_PORT
             )
             || (
                 (typeof tset === "number")
