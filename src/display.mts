@@ -12,7 +12,7 @@ import type {
     X213NetworkAddress,
     X213NetworkAddressType,
 } from "./types.mjs";
-import { decode_utf8, uint8ArrayCompare } from "./utils.mjs";
+import { decode_utf8, uint8ArrayStartsWith } from "./utils.mjs";
 
 const naddr_network_type_to_str_map = new Map<X213NetworkAddressType, string>([
     ["x121", AFI_STR_X121],
@@ -98,10 +98,10 @@ export function fmt_naddr(
             if (octets[19] !== 0) {
                 return naddr.toNSString();
             }
-            const h = Array.from(octets)
-                .slice(3, 19)
-                .map((b) => b.toString(16).toUpperCase().padStart(2, '0'))
-                ;
+            const h = Array.from(
+                octets.subarray(3, 19),
+                (b) => b.toString(16).toUpperCase().padStart(2, '0'),
+            );
             // Only split in two for line length reasons.
             const s1 = `${h[0]}${h[1]}:${h[2]}${h[3]}:${h[4]}${h[5]}:${h[6]}${h[7]}`;
             const s2 = `${h[8]}${h[9]}:${h[10]}${h[11]}:${h[12]}${h[13]}:${h[14]}${h[15]}`;
@@ -115,10 +115,7 @@ export function fmt_naddr(
             return `IP4+${octets[3]}.${octets[4]}.${octets[5]}.${octets[6]}`;
         }
     }
-    const is_rfc1278_ip: boolean = uint8ArrayCompare(
-            octets.slice(0, RFC_1277_PREFIX.length),
-            new Uint8Array(RFC_1277_PREFIX)
-        )
+    const is_rfc1278_ip: boolean = uint8ArrayStartsWith(octets, RFC_1277_PREFIX)
         && [
             RFC_1277_WELL_KNOWN_NETWORK_DARPA_NSF_INTERNET,
             RFC_1277_WELL_KNOWN_NETWORK_IXI,

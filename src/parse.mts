@@ -14,7 +14,7 @@ import {
     IPV4_STR, IPV6_STR,
     AFI_STR_X121, AFI_STR_DCC, AFI_STR_TELEX, AFI_STR_PSTN, AFI_STR_ISDN, AFI_STR_ICD, AFI_STR_ICP, AFI_STR_IND, AFI_STR_LOCAL,
 } from "./data.mjs";
-import { u8_to_decimal_bytes, u16_to_decimal_bytes } from "./utils.mjs";
+import { encode_utf8, u8_to_decimal_bytes, u16_to_decimal_bytes } from "./utils.mjs";
 import type { NSAPAddressParseError } from "./error.mjs";
 import { char_to_local_iso_iec_646_byte } from "./isoiec646.mjs";
 import { BCDBuffer } from "./bcd.mjs";
@@ -261,7 +261,7 @@ function parse_url(idi: string, url: string): ParseResult {
         }
         bcd_buf.push_nybble(nybble);
     }
-    const out = concat_octets(bcd_buf.as_ref(), new TextEncoder().encode(url));
+    const out = concat_octets(bcd_buf.as_ref(), encode_utf8(url));
     return new X213NetworkAddress(out);
 }
 

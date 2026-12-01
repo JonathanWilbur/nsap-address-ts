@@ -1,3 +1,6 @@
+const utf8_encoder = new TextEncoder();
+const utf8_decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
 /** Convert a u8 to decimal ASCII digits */
 export function u8_to_decimal_bytes(n: number): Uint8Array {
     if (!Number.isInteger(n) || n < 0 || n > 255) {
@@ -36,16 +39,34 @@ export function u16_to_decimal_bytes(n: number): Uint8Array {
     ]);
 }
 
+/** Encode a string as UTF-8. */
+export function encode_utf8(text: string): Uint8Array {
+    return utf8_encoder.encode(text);
+}
+
 /** Decode UTF-8 without replacing invalid bytes or discarding a leading BOM. */
 export function decode_utf8(bytes: Uint8Array): string | undefined {
     try {
-        return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+        return utf8_decoder.decode(bytes);
     } catch (error) {
         if (error instanceof TypeError) {
             return undefined;
         }
         throw error;
     }
+}
+
+/** Check an octet array against a prefix without copying either array. */
+export function uint8ArrayStartsWith(bytes: Uint8Array, prefix: readonly number[]): boolean {
+    if (bytes.length < prefix.length) {
+        return false;
+    }
+    for (let i = 0; i < prefix.length; i++) {
+        if (bytes[i] !== prefix[i]) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /**

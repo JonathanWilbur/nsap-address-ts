@@ -375,6 +375,21 @@ describe("X213NetworkAddress", () => {
         }
     });
 
+    it("should keep IDI and DSP iterator snapshots when address bytes change", () => {
+        const addr = X213NetworkAddress.fromString("X121+123+d456");
+        assert.notEqual(typeof addr, "string");
+        const idi = addr.idiDigits();
+        const dsp = addr.dspDigits();
+        assert.ok(idi);
+        assert.ok(dsp);
+
+        // Both iterators were obtained before the mutable address bytes changed.
+        addr.bytes[7] = 0x99;
+        addr.bytes[8] = 0x99;
+        assert.deepEqual(Array.from(idi), [1, 2, 3]);
+        assert.deepEqual(Array.from(dsp), [4, 5, 6]);
+    });
+
     it("should reject invalid BCD when iterating IDI or DSP digits", () => {
         // DCC IDI contains 0xA as its second digit.
         const invalidIdi = new X213NetworkAddress(new Uint8Array([0x38, 0x8A, 0x01, 0x23]));

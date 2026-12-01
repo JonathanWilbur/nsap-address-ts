@@ -13,7 +13,10 @@ import {
     type X213NetworkAddressInfo,
 } from "./data.mjs";
 import { BCDBuffer } from "./bcd.mjs";
-import { decode_utf8, u16_to_decimal_bytes, u8_to_decimal_bytes, uint8ArrayCompare } from "./utils.mjs";
+import {
+    decode_utf8, encode_utf8, u16_to_decimal_bytes, u8_to_decimal_bytes,
+    uint8ArrayCompare, uint8ArrayStartsWith,
+} from "./utils.mjs";
 import { fmt_naddr } from "./display.mjs";
 
 /** IPv4 address */
@@ -281,6 +284,7 @@ export class X213NetworkAddress {
         if (octets.length < 1 + idi_len_in_bytes) {
             return undefined;
         }
+        // Preserve a snapshot because the returned iterator is consumed lazily.
         const idi = octets.slice(1, 1 + idi_len_in_bytes);
         const bcd_buf = new BCDBuffer(idi);
         return bcd_buf.iter_digits(
@@ -315,7 +319,7 @@ export class X213NetworkAddress {
         let idi_len_in_bytes = (idi_len >> 1) + (idi_len % 2);
         let odd_len_idi: boolean = (idi_len % 2) > 0;
         let octets = this.bytes;
-        // This needs to take the byte before if odd number of IDI digits
+        // Take a snapshot for the lazy iterator, including the shared IDI byte if needed.
         const [dsp, start_on_lsn] = (is_dsp_decimal && odd_len_idi)
             ? [ octets.slice(idi_len_in_bytes), true ]
             : [ octets.slice(1 + idi_len_in_bytes), false ]
@@ -402,8 +406,7 @@ export class X213NetworkAddress {
         if (octets.length < RFC_1277_PREFIX.length + 1) {
             return undefined;
         }
-        const prefix = octets.subarray(0, RFC_1277_PREFIX.length);
-        if (!uint8ArrayCompare(prefix, new Uint8Array(RFC_1277_PREFIX))) {
+        if (!uint8ArrayStartsWith(octets, RFC_1277_PREFIX)) {
             return undefined;
         }
         const network = octets[5]!;
@@ -590,7 +593,7 @@ export class X213NetworkAddress {
         } catch {
             return "malformed";
         }
-        const urlBytes = new TextEncoder().encode(url);
+        const urlBytes = encode_utf8(url);
         const out = new Uint8Array(3 + urlBytes.length);
         out[0] = AFI_URL;
         out[1] = 0;
