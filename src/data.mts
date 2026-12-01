@@ -2,7 +2,7 @@
  * Constants, identifiers, codes, data and functions for mapping or lookups
  * @module data
  */
-import type { AFI, Rfc1277TransportSet, DSPSyntax, X213NetworkAddressType } from "./types.mts";
+import type { AFI, Rfc1277TransportSet, DSPSyntax, X213NetworkAddressType } from "./types.mjs";
 
 /** The default ISO Transport over TCP transport set (t-set) per IETF RFC 1277 */
 export const DEFAULT_ITOT_TRANSPORT_SET: Rfc1277TransportSet = 1;
