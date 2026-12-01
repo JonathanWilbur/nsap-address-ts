@@ -263,8 +263,7 @@ export class X213NetworkAddress {
      * @summary Iterate over the IDI digits for this NSAP address
      * @yields Decimal digits: `number`s that can be between 0 and 9.
      * @returns an iterator over the IDI digits, or `undefined` if the AFI is
-     *  unrecognized, and therefore, that the NSAP address cannot be parsed,
-     *  since the end of the IDI cannot be determined.
+     *  unrecognized or the address does not contain the full encoded IDI.
      * @throws {RangeError} During iteration if the IDI contains invalid BCD.
      * @function
      */
@@ -279,6 +278,9 @@ export class X213NetworkAddress {
         const idi_len_in_bytes = (idi_len >> 1) + (idi_len % 2);
         const odd_len_idi: boolean = (idi_len % 2) > 0;
         const octets = this.bytes;
+        if (octets.length < 1 + idi_len_in_bytes) {
+            return undefined;
+        }
         const idi = octets.slice(1, 1 + idi_len_in_bytes);
         const bcd_buf = new BCDBuffer(idi);
         return bcd_buf.iter_digits(

@@ -245,6 +245,33 @@ describe("X213NetworkAddress", () => {
         assert.deepEqual(dsp_digits, [1, 2, 3, 4]);
     });
 
+    it("idiDigits() should reject truncated IDIs without dropping digits", () => {
+        for (const bytes of [
+            [0x38],                 // Decimal DCC: all three IDI digits are missing.
+            [0x38, 0x84],           // Decimal DCC: the third IDI digit is missing.
+            [0x39, 0x84],           // Binary DCC: the third IDI digit is missing.
+            [0x46, 0x12],           // Decimal ICD: two of four IDI digits are missing.
+            [0x36, 0x00, 0x23],     // Decimal X.121: the 14-digit IDI is incomplete.
+        ]) {
+            const addr = new X213NetworkAddress(new Uint8Array(bytes));
+            assert.equal(addr.idiDigits(), undefined);
+            assert.equal(addr.toString(), addr.toNSString());
+        }
+
+        for (const bytes of [
+            [0x38, 0x84, 0x0F], // Decimal DCC IDI 840, with no DSP.
+            [0x38, 0x84, 0x01], // Decimal DCC IDI 840; DSP starts with 1.
+            [0x39, 0x84, 0x0F], // Binary DCC IDI 840, with padding.
+        ]) {
+            const addr = new X213NetworkAddress(new Uint8Array(bytes));
+            assert.deepEqual(Array.from(addr.idiDigits()), [8, 4, 0]);
+        }
+
+        // LOCAL has a zero-length IDI and needs no bytes after its AFI.
+        const local = new X213NetworkAddress(new Uint8Array([0x48]));
+        assert.deepEqual(Array.from(local.idiDigits()), []);
+    });
+
     it("dspDigits() should preserve leading zeroes in decimal DSPs", () => {
         const cases = [
             ["X121+234219200300+d000123", [0, 0, 0, 1, 2, 3]],
