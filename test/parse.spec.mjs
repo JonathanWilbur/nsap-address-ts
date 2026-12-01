@@ -165,6 +165,34 @@ describe("parsing", () => {
         assert.deepEqual(addr.bytes, new Uint8Array([0x36, 0x00, 0x23, 0x42, 0x19, 0x20, 0x03, 0x00, 0x12, 0x34, 0x56]));
     });
 
+    it("should parse numeric LOCAL IDPs with a nonempty hexadecimal DSP", () => {
+        for (const [input, expected] of [
+            ["48+01", [0x48, 0x01]],          // LOCAL decimal AFI; one DSP octet.
+            ["48+1234", [0x48, 0x12, 0x34]], // LOCAL decimal AFI; two DSP octets.
+            ["49+AB", [0x49, 0xAB]],          // LOCAL binary AFI; one DSP octet.
+            ["49+AABB", [0x49, 0xAA, 0xBB]], // LOCAL binary AFI; two DSP octets.
+        ]) {
+            for (const onlyStandard of [false, true]) {
+                const addr = parse_nsap(input, onlyStandard);
+                assert.notEqual(typeof addr, "string", `Error for ${input}: ${addr}`);
+                assert.deepEqual(addr.bytes, new Uint8Array(expected), input);
+            }
+        }
+        for (const input of [
+            "48+",        // LOCAL decimal DSP is empty.
+            "49+",        // LOCAL binary DSP is empty.
+            "36123456+",  // X.121 DSP is empty.
+            "49+ABC",     // Hex DSP must contain complete octets.
+            "49+GG",      // DSP must be hexadecimal.
+            "481+1234",   // LOCAL IDP cannot contain an IDI.
+            "490+1234",   // LOCAL IDP cannot contain an IDI.
+            "36+1234",    // X.121 IDP requires an IDI.
+            "398400+1234", // Binary DCC IDI must be exactly three digits.
+        ]) {
+            assert.equal(X213NetworkAddress.fromString(input), "malformed", input);
+        }
+    });
+
     it("should parse a binary dsp", () => {
         const addr = X213NetworkAddress.fromString("X121+234219200300+x01020304");
         assert.notEqual(typeof addr, "string", `Error was ${addr}`);
