@@ -1,8 +1,11 @@
 /** Convert a u8 to decimal ASCII digits */
 export function u8_to_decimal_bytes(n: number): Uint8Array {
-    let hundreds = n / 100;
+    if (!Number.isInteger(n) || n < 0 || n > 255) {
+        throw new RangeError("Expected an unsigned 8-bit integer");
+    }
+    let hundreds = Math.floor(n / 100);
     n %= 100;
-    let tens = n / 10;
+    let tens = Math.floor(n / 10);
     let ones = n % 10;
     return new Uint8Array([
         0x30 + hundreds,
@@ -13,13 +16,16 @@ export function u8_to_decimal_bytes(n: number): Uint8Array {
 
 /** Convert a u16 to decimal ASCII digits */
 export function u16_to_decimal_bytes(n: number): Uint8Array {
-    let ten_thousands = (n / 10000);
+    if (!Number.isInteger(n) || n < 0 || n > 65535) {
+        throw new RangeError("Expected an unsigned 16-bit integer");
+    }
+    let ten_thousands = Math.floor(n / 10000);
     n %= 10000;
-    let thousands = (n / 1000);
+    let thousands = Math.floor(n / 1000);
     n %= 1000;
-    let hundreds = (n / 100);
+    let hundreds = Math.floor(n / 100);
     n %= 100;
-    let tens = (n / 10);
+    let tens = Math.floor(n / 10);
     let ones = (n % 10);
     return new Uint8Array([
         0x30 + ten_thousands,
