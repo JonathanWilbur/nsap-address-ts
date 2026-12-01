@@ -310,6 +310,15 @@ describe("X213NetworkAddress.toString()", () => {
         assert.equal(emptyDsp.toString(), "NS+50");
     });
 
+    it("should preserve national-variant ISO/IEC 646 positions as raw octets", () => {
+        // '@' is a national-variant position; X.213 encodes its offset 32 as 0x32.
+        const addr = X213NetworkAddress.fromString("NS+5032");
+        assert.notEqual(typeof addr, "string");
+        assert.equal(addr.toString(), "NS+5032");
+        assert.equal(addr.toRfc1278String(), "NS+5032");
+        assert.deepEqual(addr.bytes, new Uint8Array([0x50, 0x32]));
+    });
+
     it("should display non-standard AFIs in toString() and fall back to NS+ in toRfc1278String()", () => {
         const ind = X213NetworkAddress.fromString("IND+123456+d7890");
         assert.notEqual(typeof ind, "string");

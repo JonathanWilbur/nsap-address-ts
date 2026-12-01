@@ -14,48 +14,70 @@
  * This just might be the dumbest way to encode characters I've ever heard of.
  */
 
+const SPACE = 0x20;
+const QUOTATION_MARK = 0x22;
+const PERCENT_SIGN = 0x25;
+const QUESTION_MARK = 0x3F;
+const LATIN_CAPITAL_A = 0x41;
+const LATIN_CAPITAL_Z = 0x5A;
+const LOW_LINE = 0x5F;
+const LATIN_SMALL_A = 0x61;
+const LATIN_SMALL_Z = 0x7A;
+const MAX_OCTET = 0xFF;
+const NIBBLE_MASK = 0x0F;
+const BITS_PER_NIBBLE = 4;
+const DECIMAL_BASE = 10;
+
+/** ISO/IEC 646 invariant graphic characters and space, per X.213 A.5.2.3(c). */
+function is_invariant_character(c: number): boolean {
+    return (c >= SPACE && c <= QUOTATION_MARK)
+        || (c >= PERCENT_SIGN && c <= QUESTION_MARK)
+        || (c >= LATIN_CAPITAL_A && c <= LATIN_CAPITAL_Z)
+        || c === LOW_LINE
+        || (c >= LATIN_SMALL_A && c <= LATIN_SMALL_Z);
+}
+
 /**
  * Convert an ISO/IEC 646 byte encoded per ITU-T Rec. X.213 to a UTF-8 code point
  *
  * Returns a `null` if the byte does not encode a permitted character.
- * Permitted characters are those from ASCII code points 32 to 126, inclusively.
+ * Permitted characters are ISO/IEC 646 invariant graphic characters and space.
+ * Excluded national-variant positions are `#`, `$`, `@`, `[`, `\`, `]`, `^`,
+ * backtick, `{`, `|`, `}`, and `~`. Control characters, including DEL, are
+ * also excluded.
  */
 export function local_iso_iec_646_byte_to_char(b: number): number | null {
-    if (!Number.isInteger(b) || b < 0 || b > 0xFF) {
+    if (!Number.isInteger(b) || b < 0 || b > MAX_OCTET) {
         return null;
     }
-    const ones = b & 0x0F;
-    const tens = (b & 0xF0) >> 4;
-    if (ones > 9 || tens > 9) {
+    const ones = b & NIBBLE_MASK;
+    const tens = (b >> BITS_PER_NIBBLE) & NIBBLE_MASK;
+    if (ones >= DECIMAL_BASE || tens >= DECIMAL_BASE) {
         return null;
     }
-    const cc: number = (tens * 10) + ones;
-    // Out of precaution, this library additionally prohibits code point 127
-    // (`DEL`). This is a control character, and I think it was the ITU's
-    // intention to forbid this character from the encoding as well.
-    if (cc >= 95) {
+    const offset = (tens * DECIMAL_BASE) + ones;
+    const c = offset + SPACE;
+    if (!is_invariant_character(c)) {
         return null;
     }
-    return (cc + 32);
+    return c;
 }
 
 /**
  * Convert a UTF-8 code point to an ISO/IEC 646 byte per ITU-T Rec. X.213
  *
  * Returns `null` if the code point `c` is not a permitted character.
- * Permitted characters are those from ASCII code points 32 to 126, inclusively.
- *
- * Out of precaution, this library additionally prohibits code point 127
- * (`DEL`). This is a control character, and I think it was the ITU's
- * intention to forbid this character from the encoding as well.
+ * Permitted characters are ISO/IEC 646 invariant graphic characters and space.
+ * Excluded national-variant positions are `#`, `$`, `@`, `[`, `\`, `]`, `^`,
+ * backtick, `{`, `|`, `}`, and `~`. Control characters, including DEL, are
+ * also excluded.
  */
 export function char_to_local_iso_iec_646_byte(c: number): number | null {
-    if (!Number.isInteger(c) || c < 0x20 || c > 0x7E) {
+    if (!Number.isInteger(c) || !is_invariant_character(c)) {
         return null;
     }
-    let cc = c - 32;
-    let ones: number = cc % 10;
-    let tens: number = Math.floor(cc / 10);
-    let b: number = (tens << 4) + ones;
-    return b;
+    const offset = c - SPACE;
+    const ones = offset % DECIMAL_BASE;
+    const tens = Math.floor(offset / DECIMAL_BASE);
+    return (tens << BITS_PER_NIBBLE) + ones;
 }
