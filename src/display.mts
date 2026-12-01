@@ -12,7 +12,7 @@ import type {
     X213NetworkAddress,
     X213NetworkAddressType,
 } from "./types.mjs";
-import { uint8ArrayCompare } from "./utils.mjs";
+import { decode_utf8, uint8ArrayCompare } from "./utils.mjs";
 
 const naddr_network_type_to_str_map = new Map<X213NetworkAddressType, string>([
     ["x121", AFI_STR_X121],
@@ -77,10 +77,11 @@ export function fmt_naddr(
     naddr: X213NetworkAddress,
     only_standard: boolean = false,
 ): string {
-    if (!only_standard && (naddr.bytes[0] === AFI_URL)) {
-        const url = new TextDecoder().decode(naddr.bytes.slice(3));
+    if (!only_standard && (naddr.bytes[0] === AFI_URL) && naddr.bytes.length > 3) {
+        const url = decode_utf8(naddr.bytes.subarray(3));
         if (
-            !url.includes('_')
+            url
+            && !url.includes('_')
             && typeof naddr.bytes[1] === "number"
             && typeof naddr.bytes[2] === "number"
         ) {

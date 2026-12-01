@@ -145,6 +145,26 @@ describe("X213NetworkAddress", () => {
         assert.deepEqual(output2, url);
     });
 
+    it("should reject invalid UTF-8 in URL address bytes", () => {
+        for (const payload of [
+            [0x61, 0xC3, 0x28],       // Invalid continuation byte.
+            [0x61, 0xE2, 0x82],       // Truncated UTF-8 sequence.
+            [0xED, 0xA0, 0x80],       // UTF-8 encoding of a surrogate.
+            [0xF0, 0x80, 0x80, 0x80], // Overlong UTF-8 sequence.
+        ]) {
+            const addr = new X213NetworkAddress(new Uint8Array([0xFF, 0x00, 0x01, ...payload]));
+            assert.equal(addr.getUrl(), undefined);
+        }
+    });
+
+    it("should preserve valid Unicode and a leading BOM in URL address bytes", () => {
+        for (const url of ["https://example.com/π/🙂", "\uFEFFhttps://example.com", "\uFFFD"]) {
+            const addr = X213NetworkAddress.fromNonOsiUrl(url);
+            assert.notEqual(typeof addr, "string");
+            assert.equal(addr.getUrl(), url);
+        }
+    });
+
     it("should fail to return a url from getUrl if the nsap length is too short", () => {
         const url = "https://wildboarsoftware.com/x500directory";
         const naddr1 = new X213NetworkAddress(new Uint8Array([0xFF, 0x00, 0x01, 0x65]));

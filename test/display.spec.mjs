@@ -76,6 +76,37 @@ describe("X213NetworkAddress.toString()", () => {
         assert.equal(result, "URL+0001+https://wildboarsoftware.com/x500directory");
     });
 
+    it("should use NS syntax for empty, truncated, or invalid UTF-8 URL addresses", () => {
+        const cases = [
+            [0xFF],                         // Missing both IDI octets.
+            [0xFF, 0x00],                   // Missing one IDI octet.
+            [0xFF, 0x00, 0x01],             // Empty URL.
+            [0xFF, 0x00, 0x01, 0xC3, 0x28], // Invalid continuation byte.
+            [0xFF, 0x00, 0x01, 0x61, 0xE2, 0x82], // Truncated UTF-8 sequence.
+            [0xFF, 0x00, 0x01, 0xED, 0xA0, 0x80], // UTF-8 encoding of a surrogate.
+        ];
+        for (const bytes of cases) {
+            const addr = new X213NetworkAddress(new Uint8Array(bytes));
+            for (const text of [addr.toString(), addr.toRfc1278String()]) {
+                assert.equal(text, addr.toNSString());
+                const parsed = X213NetworkAddress.fromString(text);
+                assert.notEqual(typeof parsed, "string", `Error was ${parsed}`);
+                assert.deepEqual(parsed.bytes, addr.bytes);
+            }
+        }
+    });
+
+    it("should preserve valid Unicode and leading BOM bytes when displaying URLs", () => {
+        for (const url of ["https://example.com/π/🙂+test", "\uFEFFhttps://example.com", "\uFFFD"]) {
+            const addr = X213NetworkAddress.fromNonOsiUrl(url);
+            assert.notEqual(typeof addr, "string");
+            assert.equal(addr.toString(), `URL+0001+${url}`);
+            const parsed = X213NetworkAddress.fromString(addr.toString());
+            assert.notEqual(typeof parsed, "string", `Error was ${parsed}`);
+            assert.deepEqual(parsed.bytes, addr.bytes);
+        }
+    });
+
     it("should return the correct string for a ITOT", () => {
         const bytes = new Uint8Array([0x54, 0, 0x72, 0x87, 0x22, 3, 1, 0, 0, 0, 0, 6, 0, 0, 0x90, 0, 2]);
         const naddr = new X213NetworkAddress(bytes);

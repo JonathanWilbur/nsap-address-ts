@@ -36,6 +36,18 @@ export function u16_to_decimal_bytes(n: number): Uint8Array {
     ]);
 }
 
+/** Decode UTF-8 without replacing invalid bytes or discarding a leading BOM. */
+export function decode_utf8(bytes: Uint8Array): string | undefined {
+    try {
+        return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    } catch (error) {
+        if (error instanceof TypeError) {
+            return undefined;
+        }
+        throw error;
+    }
+}
+
 /**
  * @summary Compare two Uint8Arrays
  * @description

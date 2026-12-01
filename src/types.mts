@@ -13,7 +13,7 @@ import {
     type X213NetworkAddressInfo,
 } from "./data.mjs";
 import { BCDBuffer } from "./bcd.mjs";
-import { u16_to_decimal_bytes, u8_to_decimal_bytes, uint8ArrayCompare } from "./utils.mjs";
+import { decode_utf8, u16_to_decimal_bytes, u8_to_decimal_bytes, uint8ArrayCompare } from "./utils.mjs";
 import { fmt_naddr } from "./display.mjs";
 
 /** IPv4 address */
@@ -337,7 +337,7 @@ export class X213NetworkAddress {
      * AFI is `0xFF`, as defined in ITU-T Rec. X.519.
      * 
      * @returns the URL as a `string`, or `undefined` if this NSAP does not
-     *  encode a URL
+     *  encode a URL or its URL bytes are not valid UTF-8.
      * @function
      */
     public getUrl(): string | undefined {
@@ -346,7 +346,7 @@ export class X213NetworkAddress {
         if ((octets.length <= 5) || (octets[0] != AFI_URL)) {
             return undefined;
         }
-        return new TextDecoder().decode(octets.slice(3));
+        return decode_utf8(octets.subarray(3));
     }
 
     /**
