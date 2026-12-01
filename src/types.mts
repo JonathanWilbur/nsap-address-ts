@@ -506,12 +506,16 @@ export class X213NetworkAddress {
      * are treated as IPv4 candidates and must be valid dotted IPv4 addresses.
      * 
      * @param str The string to parse into an NSAP address.
+     * @param only_standard Whether to parse additional non-standard syntaxes
      * @returns The NSAP address, or an error if the string is not a valid NSAP
      *  address.
      * @function
      */
-    public static fromString(str: string): X213NetworkAddress | NSAPAddressParseError {
-        return parse_nsap(str);
+    public static fromString(
+        str: string,
+        only_standard: boolean = false,
+    ): X213NetworkAddress | NSAPAddressParseError {
+        return parse_nsap(str, only_standard);
     }
 
     /**
