@@ -24,6 +24,9 @@ import { BCDBuffer } from "./bcd.mjs";
  */
 export type ParseResult = X213NetworkAddress | NSAPAddressParseError;
 
+/** Maximum NSAP length, except for X.519 URL addresses. */
+const MAX_NSAP_LENGTH = 20;
+
 /** Validate that string is a hexadecimal string and shorter than `max_len` */
 function validate_hexstring(s: string, max_len: number): boolean {
     return (
@@ -33,8 +36,13 @@ function validate_hexstring(s: string, max_len: number): boolean {
 }
 
 /** Convert a hexadecimal string to a Uint8Array, or null if malformed */
-function fromHex(hex: string): Uint8Array | null {
-    if (hex.length === 0 || (hex.length % 2) !== 0 || !/^[0-9a-fA-F]+$/.test(hex)) {
+function fromHex(hex: string, maxOctets?: number): Uint8Array | null {
+    if (
+        hex.length === 0
+        || (hex.length % 2) !== 0
+        || (maxOctets !== undefined && hex.length > maxOctets * 2)
+        || !/^[0-9a-fA-F]+$/.test(hex)
+    ) {
         return null;
     }
     if (typeof Uint8Array.fromHex === "function") {
@@ -51,11 +59,18 @@ function fromHex(hex: string): Uint8Array | null {
 }
 
 /** Decode an RFC 1278 dotted-decimal or hexadecimal octet string. */
-function fromDotHex(value: string): Uint8Array | null {
+function fromDotHex(value: string, maxOctets?: number): Uint8Array | null {
     if (!value.includes(".")) {
-        return fromHex(value);
+        return fromHex(value, maxOctets);
+    }
+    // Each dotted octet takes at most three digits and one separator.
+    if (maxOctets !== undefined && value.length > (maxOctets * 4) - 1) {
+        return null;
     }
     const parts = value.split(".");
+    if (maxOctets !== undefined && parts.length > maxOctets) {
+        return null;
+    }
     const bytes = new Uint8Array(parts.length);
     for (let i = 0; i < parts.length; i++) {
         const part = parts[i]!;
@@ -236,7 +251,11 @@ function parse_url(idi: string, url: string): ParseResult {
 
 /** Parse the part that comes after "NS+" */
 function parse_ns_dsp(ns: string): ParseResult {
-    const bytes = fromDotHex(ns);
+    // URL AFI 0xFF may exceed the ordinary 20-byte NSAP limit.
+    const is_url = ns.includes(".")
+        ? ns.startsWith("255.")
+        : ns.slice(0, 2).toUpperCase() === "FF";
+    const bytes = fromDotHex(ns, is_url ? undefined : MAX_NSAP_LENGTH);
     if (!bytes) {
         return "malformed";
     }
@@ -259,7 +278,8 @@ function parse_decimal_dsp(bcd_buf: BCDBuffer, dsp: string): ParseResult {
 }
 
 function parse_hexadecimal_dsp(idp: BCDBuffer, dsp: string): ParseResult {
-    const dspBytes = fromDotHex(dsp.slice(1));
+    const max_dsp_length = MAX_NSAP_LENGTH - idp.len_in_bytes();
+    const dspBytes = fromDotHex(dsp.slice(1), max_dsp_length);
     if (!dspBytes) {
         return "malformed";
     }
@@ -284,7 +304,8 @@ function parse_textual_dsp(idp: BCDBuffer, dsp: string): ParseResult {
 }
 
 function parse_idp_and_dsp(idp: string, dsp: string): ParseResult {
-    if (idp.length < 2 || !/^[0-9]+$/.test(idp.slice(2))) {
+    const idi = idp.slice(2);
+    if (idp.length < 2 || /[^0-9]/.test(idi)) {
         return "malformed";
     }
     const afi = decode_afi_from_str(idp.slice(0, 2));
@@ -296,7 +317,11 @@ function parse_idp_and_dsp(idp: string, dsp: string): ParseResult {
         return "unrecognized_afi";
     }
     const idi_len_digits: number = schema.max_idi_len_digits;
-    if ((idp.length - 2) > idi_len_digits) {
+    if (
+        idi.length > idi_len_digits
+        || (idi_len_digits > 0 && idi.length === 0)
+        || (schema.idi_len_exact && idi.length !== idi_len_digits)
+    ) {
         return "malformed";
     }
     if ((idi_len_digits % 2) > 0 && schema.dsp_syntax === "decimal") {
@@ -310,17 +335,18 @@ function parse_idp_and_dsp(idp: string, dsp: string): ParseResult {
     const bcd_buf = new BCDBuffer();
     bcd_buf.push_byte(afi);
     const idi_pad = schema.leading_zeroes_in_idi ? 1 : 0;
-    let idi_deficit = Math.max(idi_len_digits - (idp.length - 2), 0);
+    let idi_deficit = idi_len_digits - idi.length;
     while (idi_deficit > 0) {
         bcd_buf.push_nybble(idi_pad);
         idi_deficit -= 1;
     }
-    bcd_buf.push_str(idp.slice(2));
+    bcd_buf.push_str(idi);
     if ((bcd_buf.i % 2) > 0) {
         bcd_buf.push_nybble(0xF);
     }
     // FIXME: Is this missing in the Rust version? I think the Rust version only encodes the DSP.
-    const dspBytes = fromHex(dsp);
+    const max_dsp_length = afi === AFI_URL ? undefined : MAX_NSAP_LENGTH - bcd_buf.len_in_bytes();
+    const dspBytes = fromHex(dsp, max_dsp_length);
     if (!dspBytes) {
         return "malformed";
     }
@@ -648,7 +674,9 @@ export function parse_nsap(s: string, only_standard: boolean = false): ParseResu
     const idi_len_digits = schema.max_idi_len_digits;
     if (
         second_part.length > idi_len_digits
-        || !/^[0-9]*$/.test(second_part)
+        || (idi_len_digits > 0 && second_part.length === 0)
+        || (schema.idi_len_exact && second_part.length !== idi_len_digits)
+        || /[^0-9]/.test(second_part)
     ) {
         return "malformed";
     }

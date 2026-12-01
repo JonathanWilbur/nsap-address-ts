@@ -84,6 +84,73 @@ describe("parsing", () => {
         assert.deepEqual(Array.from(fixed.idiDigits()), [0, 0, 1, 2, 3, 4]);
     });
 
+    it("should enforce IDI lengths in named and numeric IDP syntax", () => {
+        for (const input of [
+            "X121++d1234",      // X.121 has a variable-length, nonempty IDI.
+            "TELEX++x1234",     // Telex also requires an IDI.
+            "DCC++d1234",       // DCC requires exactly three digits.
+            "DCC+1+d1234",      // One DCC digit is too short.
+            "ICD+1+x0824",      // ICD requires exactly four digits.
+            "ICP+001+d1234",    // ICP requires exactly four digits.
+            "IND+12345+d1234",  // IND requires exactly six digits.
+            "LOCAL+1+d1234",    // LOCAL must not have an IDI.
+            "391+1234",         // Numeric DCC IDP with a short IDI.
+            "471+1234",         // Numeric ICD IDP with a short IDI.
+            "351+1234",         // Numeric ICP IDP with a short IDI.
+            "77123+1234",       // Numeric IND IDP with a short IDI.
+        ]) {
+            assert.equal(X213NetworkAddress.fromString(input), "malformed", input);
+        }
+        for (const input of [
+            "X121+123+d1",       // Variable-length X.121 IDI.
+            "DCC+056+d1234",     // Exactly three DCC digits.
+            "ICD+0060+x0824",    // Exactly four ICD digits.
+            "ICP+0001+d1234",    // Exactly four ICP digits.
+            "IND+001234+d5678",  // Exactly six IND digits.
+            "LOCAL++x1234",      // Empty IDI is valid for LOCAL.
+            "49+1234",           // Numeric LOCAL binary IDP has no IDI.
+            "39056+1234",        // Numeric DCC IDP with exactly three digits.
+        ]) {
+            assert.notEqual(typeof X213NetworkAddress.fromString(input), "string", input);
+        }
+    });
+
+    it("should enforce the 20-byte limit for non-URL addresses", () => {
+        const cases = [
+            // NS+ hex and dotted forms, including an unrecognized AFI.
+            ["NS+FE" + "00".repeat(19), "NS+FE" + "00".repeat(20)],
+            ["NS+254." + Array(19).fill("0").join("."), "NS+254." + Array(20).fill("0").join(".")],
+            // LOCAL has a 1-byte IDP, leaving 19 bytes for its binary DSP.
+            ["LOCAL++x" + "01".repeat(19), "LOCAL++x" + "01".repeat(20)],
+            ["LOCAL++x" + Array(19).fill("1").join("."), "LOCAL++x" + Array(20).fill("1").join(".")],
+            // Binary DCC has a 3-byte IDP, leaving 17 bytes for its DSP.
+            ["DCC+840+x" + "AB".repeat(17), "DCC+840+x" + "AB".repeat(18)],
+            ["39840+" + "AB".repeat(17), "39840+" + "AB".repeat(18)],
+        ];
+        for (const [valid, overlong] of cases) {
+            const addr = X213NetworkAddress.fromString(valid);
+            assert.notEqual(typeof addr, "string", `Error for ${valid}: ${addr}`);
+            assert.equal(addr.bytes.length, 20, valid);
+            assert.equal(X213NetworkAddress.fromString(overlong), "malformed", overlong);
+        }
+        assert.equal(X213NetworkAddress.fromString("LOCAL++x" + "01".repeat(100_000)), "malformed");
+    });
+
+    it("should allow URL addresses longer than 20 bytes", () => {
+        const payload = "61".repeat(40); // Forty ASCII 'a' octets.
+        for (const input of [
+            "URL+0001+" + "a".repeat(40),
+            "NS+FF0001" + payload,
+            "NS+255.0.1." + Array(40).fill("97").join("."),
+            "FF0001+" + payload,
+        ]) {
+            const addr = X213NetworkAddress.fromString(input);
+            assert.notEqual(typeof addr, "string", `Error for ${input}: ${addr}`);
+            assert.equal(addr.bytes.length, 43);
+            assert.equal(addr.getUrl(), "a".repeat(40));
+        }
+    });
+
     it("should parse a decimal dsp", () => {
         const addr = X213NetworkAddress.fromString("X121+234219200300+d123456");
         assert.notEqual(typeof addr, "string", `Error was ${addr}`);
