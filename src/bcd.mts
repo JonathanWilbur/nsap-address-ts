@@ -78,7 +78,7 @@ export class BCDBuffer {
             // TODO: Review this addition in my Rust equivalent. Why didn't I have to do this there?
             // I have more unit tests for this here, so consider adding these to the Rust equivalent.
             this.bytes[byte_index]! &= 0xF0;
-            this.bytes[byte_index]! |= n;
+            this.bytes[byte_index]! |= (n & 0x0F);
         } else {
             this.bytes[byte_index] = ((n << 4) | 0x0F);
         }

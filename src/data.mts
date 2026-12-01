@@ -297,14 +297,14 @@ export const IPV6_STR: string = "IP6";
  * See [IETF RFC 4548](https://www.rfc-editor.org/rfc/rfc4548.html) for more
  * information.
  */
-export const IANA_ICP_IDI_IPV4: [number, number] = [0, 1];
+export const IANA_ICP_IDI_IPV4: readonly [number, number] = Object.freeze([0, 1]);
 /**
  * IANA-allocated Internet Code Point for IPv6 per IETF RFC 4548
  *
  * See [IETF RFC 4548](https://www.rfc-editor.org/rfc/rfc4548.html) for more
  * information.
  */
-export const IANA_ICP_IDI_IPV6: [number, number] = [0, 0];
+export const IANA_ICP_IDI_IPV6: readonly [number, number] = Object.freeze([0, 0]);
 
 /**
  * IETF RFC 1277 NSAP prefix for non-OSI addressing
@@ -312,13 +312,13 @@ export const IANA_ICP_IDI_IPV6: [number, number] = [0, 0];
  * See [IETF RFC 1277](https://datatracker.ietf.org/doc/html/rfc1277) for more
  * information.
  */
-export const RFC_1277_PREFIX: [number, number, number, number, number] = [
+export const RFC_1277_PREFIX: readonly [number, number, number, number, number] = Object.freeze([
     AFI_F69_DEC_LEADING_ZERO, // AFI
     0x00,
     0x72,
     0x87,
     0x22, // IDI
-];
+]);
 
 /**
  * Maps group AFIs to individual ones per Table A.2 in ITU-T Rec. X.213
@@ -673,14 +673,15 @@ export function afi_to_network_type(afi: AFI): X213NetworkAddressType | undefine
     return get_nsap_address_schema(afi)?.network_type;
 }
 
-/** Returns `true` if an AFI is an individual AFI */
+/** Returns `true` for a recognized individual AFI, including the URL AFI. */
 export function is_individual_afi(afi: AFI): boolean {
-    let individual = group_afi_to_individual_afi(afi);
-    return afi === individual;
+    return AFI_INFO_2.has(afi);
 }
 
-/** Returns `true` if an AFI is a group AFI */
+/** Returns `true` if an AFI is a group AFI in the X.213 mapping table. */
 export function is_group_afi(afi: AFI): boolean {
-    let individual = group_afi_to_individual_afi(afi);
-    return afi !== individual;
+    return Number.isInteger(afi)
+        && afi >= 0
+        && afi <= 0xFF
+        && afi !== group_afi_to_individual_afi(afi);
 }
