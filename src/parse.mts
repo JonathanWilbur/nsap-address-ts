@@ -24,6 +24,18 @@ import { BCDBuffer } from "./bcd.mjs";
  */
 export type ParseResult = X213NetworkAddress | NSAPAddressParseError;
 
+/** Concatenate octet buffers without expanding their bytes into a JS array. */
+function concat_octets(...parts: Uint8Array[]): Uint8Array {
+    const length = parts.reduce((total, part) => total + part.length, 0);
+    const out = new Uint8Array(length);
+    let offset = 0;
+    for (const part of parts) {
+        out.set(part, offset);
+        offset += part.length;
+    }
+    return out;
+}
+
 /** Maximum NSAP length, except for X.519 URL addresses. */
 const MAX_NSAP_LENGTH = 20;
 
@@ -249,10 +261,7 @@ function parse_url(idi: string, url: string): ParseResult {
         }
         bcd_buf.push_nybble(nybble);
     }
-    const out = new Uint8Array([
-        ...bcd_buf.as_ref(),
-        ...new TextEncoder().encode(url),
-    ]);
+    const out = concat_octets(bcd_buf.as_ref(), new TextEncoder().encode(url));
     return new X213NetworkAddress(out);
 }
 
@@ -290,10 +299,7 @@ function parse_hexadecimal_dsp(idp: BCDBuffer, dsp: string): ParseResult {
     if (!dspBytes) {
         return "malformed";
     }
-    const out = new Uint8Array([
-        ...idp.as_ref(),
-        ...dspBytes,
-    ]);
+    const out = concat_octets(idp.as_ref(), dspBytes);
     return new X213NetworkAddress(out);
 }
 
@@ -302,11 +308,12 @@ function parse_textual_dsp(idp: BCDBuffer, dsp: string): ParseResult {
     if (text.length > MAX_ISO_IEC_646_LEN_LOCAL || !/^[0-9a-zA-Z+.-]+$/.test(text)) {
         return "malformed";
     }
-    const out = new Uint8Array([
-        ...idp.as_ref(),
-        ...Array.from(text)
-            .map((c) => char_to_local_iso_iec_646_byte(c.charCodeAt(0))!),
-    ]);
+    const idpBytes = idp.as_ref();
+    const out = new Uint8Array(idpBytes.length + text.length);
+    out.set(idpBytes);
+    for (let i = 0; i < text.length; i++) {
+        out[idpBytes.length + i] = char_to_local_iso_iec_646_byte(text.charCodeAt(i))!;
+    }
     return new X213NetworkAddress(out);
 }
 
@@ -357,10 +364,7 @@ function parse_idp_and_dsp(idp: string, dsp: string): ParseResult {
     if (!dspBytes) {
         return "malformed";
     }
-    const out = new Uint8Array([
-        ...bcd_buf.as_ref(),
-        ...dspBytes,
-    ]);
+    const out = concat_octets(bcd_buf.as_ref(), dspBytes);
     return new X213NetworkAddress(out);
 }
 
@@ -540,12 +544,7 @@ function parse_ecma117_binary_dsp(
     if (!h1 || !h2 || !h3) {
         return "malformed";
     }
-    const out = new Uint8Array([
-        ...bcd_buf.as_ref(),
-        ...h1,
-        ...h2,
-        ...h3,
-    ]);
+    const out = concat_octets(bcd_buf.as_ref(), h1, h2, h3);
     return new X213NetworkAddress(out);
 }
 

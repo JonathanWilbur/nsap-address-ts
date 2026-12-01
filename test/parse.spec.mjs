@@ -151,6 +151,26 @@ describe("parsing", () => {
         }
     });
 
+    it("should preserve large URL payloads in textual and numeric IDP syntax", () => {
+        const url = "https://example.com/" + "π".repeat(100_000) + "+end";
+        const payload = new TextEncoder().encode(url);
+        const expected = new Uint8Array(3 + payload.length);
+        expected.set([0xFF, 0x00, 0x01]);
+        expected.set(payload, 3);
+
+        const textual = X213NetworkAddress.fromString("URL+0001+" + url);
+        assert.notEqual(typeof textual, "string", `Error was ${textual}`);
+        assert.deepEqual(textual.bytes, expected);
+        assert.equal(textual.getUrl(), url);
+
+        // The numeric URL IDP allows a large binary DSP, too.
+        const numeric = X213NetworkAddress.fromString("FF0001+" + "61".repeat(100_000));
+        assert.notEqual(typeof numeric, "string", `Error was ${numeric}`);
+        assert.equal(numeric.bytes.length, 100_003);
+        assert.deepEqual(numeric.bytes.subarray(0, 3), new Uint8Array([0xFF, 0x00, 0x01]));
+        assert.ok(numeric.bytes.subarray(3).every((byte) => byte === 0x61));
+    });
+
     it("should parse a decimal dsp", () => {
         const addr = X213NetworkAddress.fromString("X121+234219200300+d123456");
         assert.notEqual(typeof addr, "string", `Error was ${addr}`);
