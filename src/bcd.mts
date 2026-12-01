@@ -131,7 +131,10 @@ export class BCDBuffer {
      * @param ignore_last_nybble Whether to ignore the last nybble
      * @param processing_leading_digits Whether to process leading digits;
      *  if `false`, we assume there are no leading digits in the buffer.
-     * @returns An iterator over the digits, as ASCII code points.
+     * @param allow_final_padding Whether a final low nybble of `0xF` is padding.
+     * @returns An iterator over numeric digits.
+     * @throws {RangeError} If an unignored nybble is not a decimal digit or
+     *  terminal padding.
      * @function
      */
     public *iter_digits(
@@ -140,6 +143,7 @@ export class BCDBuffer {
         ignore_last_nybble: boolean = false,
         // TODO: Review. This is set to false in the Rust equivalent.
         processing_leading_digits: boolean = true,
+        allow_final_padding: boolean = true,
     ): IterableIterator<number, void>  {
         const leading_digit: number = leading_0_sig ? 1 : 0;
         const len = this.len_in_bytes();
@@ -167,16 +171,11 @@ export class BCDBuffer {
                 (i >= len) // i has already been incremented above.
                 && !least_sig_nybble // this has already been flipped above.
             );
-            if (
-                // If the last nybble is 0b1111, it is padding.
-                (nybble === 0b1111)
-                || (
-                    ignore_last_nybble
-                    && is_last_nybble
-                )
-            ) {
-                // FIXME: I think ignore_last_nybble is not handled correctly in the Rust crate.
+            if (is_last_nybble && (ignore_last_nybble || (allow_final_padding && nybble === 0b1111))) {
                 return;
+            }
+            if (nybble > 9) {
+                throw new RangeError("Invalid BCD digit");
             }
             yield nybble;
         }

@@ -259,6 +259,20 @@ describe("X213NetworkAddress", () => {
         }
     });
 
+    it("should reject invalid BCD when iterating IDI or DSP digits", () => {
+        // DCC IDI contains 0xA as its second digit.
+        const invalidIdi = new X213NetworkAddress(new Uint8Array([0x38, 0x8A, 0x01, 0x23]));
+        assert.throws(() => Array.from(invalidIdi.idiDigits()), RangeError);
+
+        // ICD IDI has four digits, so its final nybble cannot be padding.
+        const paddedIdi = new X213NetworkAddress(new Uint8Array([0x46, 0x12, 0x3F]));
+        assert.throws(() => Array.from(paddedIdi.idiDigits()), RangeError);
+
+        // Local decimal DSP has a padding nybble before its final byte.
+        const invalidDsp = new X213NetworkAddress(new Uint8Array([0x48, 0x1F, 0x20]));
+        assert.throws(() => Array.from(invalidDsp.dspDigits()), RangeError);
+    });
+
     it("getRfc1277Socket() should reject X.25(80) and non-BCD network prefixes, and allow custom BCD prefixes", () => {
         const janet = X213NetworkAddress.fromString("TELEX+00728722+X.25(80)+02+00002340555+CUDF+892796");
         assert.notEqual(typeof janet, "string");

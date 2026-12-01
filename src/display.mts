@@ -33,40 +33,35 @@ export function naddr_network_type_to_str(nt: X213NetworkAddressType): string | 
     return naddr_network_type_to_str_map.get(nt);
 }
 
-/** Decode a BCD-encoded IPv4 address. Returns `None` upon integer overflow. */
-export function ipv4_from_slice(bytes: Uint8Array): Ipv4Address | undefined {
-    const byte0 = bytes[0];
-    const byte1 = bytes[1];
-    const byte2 = bytes[2];
-    const byte3 = bytes[3];
-    const byte4 = bytes[4];
-    const byte5 = bytes[5];
-    if (
-        typeof byte0 !== "number"
-        || typeof byte1 !== "number"
-        || typeof byte2 !== "number"
-        || typeof byte3 !== "number"
-        || typeof byte4 !== "number"
-        || typeof byte5 !== "number"
-    ) {
-        return undefined;
+/** Validate the IDI and decimal DSP before converting their BCD to text. */
+function has_valid_bcd(octets: Uint8Array, info: X213NetworkAddressInfo): boolean {
+    const idi_end = 2 + info.max_idi_len_digits; // Nybble index after AFI and IDI.
+    if (octets.length < Math.ceil(idi_end / 2)) {
+        return false;
     }
-    const oct1 = (((byte0 & 0xF0) >> 4) * 100)
-        + (((byte0 & 0x0F) >> 0) * 10)
-        + (((byte1 & 0xF0) >> 4) * 1);
-    const oct2 = (((byte1 & 0x0F) >> 0) * 100)
-        + (((byte2 & 0xF0) >> 4) * 10)
-        + (((byte2 & 0x0F) >> 0) * 1);
-    const oct3 = (((byte3 & 0xF0) >> 4) * 100)
-        + (((byte3 & 0x0F) >> 0) * 10)
-        + (((byte4 & 0xF0) >> 4) * 1);
-    const oct4 = (((byte4 & 0x0F) >> 0) * 100)
-        + (((byte5 & 0xF0) >> 4) * 10)
-        + (((byte5 & 0x0F) >> 0) * 1);
-    if (oct1 > 255 || oct2 > 255 || oct3 > 255 || oct4 > 255) {
-        return undefined;
+    const nybble_at = (index: number): number => {
+        const byte = octets[Math.floor(index / 2)]!;
+        return (index % 2 === 0) ? byte >> 4 : byte & 0x0F;
+    };
+    for (let i = 2; i < idi_end; i++) {
+        if (nybble_at(i) > 9) {
+            return false;
+        }
     }
-    return [oct1, oct2, oct3, oct4];
+    if (info.dsp_syntax === "decimal") {
+        for (let i = idi_end; i < octets.length * 2; i++) {
+            const nybble = nybble_at(i);
+            if (nybble > 9 && !(nybble === 0x0F && i === octets.length * 2 - 1)) {
+                return false;
+            }
+        }
+    } else if (info.dsp_syntax === "binary" && idi_end % 2 !== 0) {
+        // A binary DSP starts on an octet boundary after odd-length IDIs.
+        if (nybble_at(idi_end) !== 0x0F) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /**
@@ -116,7 +111,6 @@ export function fmt_naddr(
             octets.slice(0, RFC_1277_PREFIX.length),
             new Uint8Array(RFC_1277_PREFIX)
         )
-        && (octets.length >= (RFC_1277_PREFIX.length + 7))
         && [
             RFC_1277_WELL_KNOWN_NETWORK_DARPA_NSF_INTERNET,
             RFC_1277_WELL_KNOWN_NETWORK_IXI,
@@ -124,37 +118,20 @@ export function fmt_naddr(
             ITU_X519_DSP_PREFIX_LDAP,
         ].includes(octets[5]!);
     if (is_rfc1278_ip) {
-        const ip_and_stuff = octets.subarray(RFC_1277_PREFIX.length + 1);
-        const ip = ipv4_from_slice(ip_and_stuff.subarray(0, 6));
-        const port: number = (octets.length >= RFC_1277_PREFIX.length + 1 + 6 + 3)
-            ? (((ip_and_stuff[6]! & 0xF0) >> 4) * 10000)
-                + (((ip_and_stuff[6]! & 0x0F) >> 0) * 1000)
-                + (((ip_and_stuff[7]! & 0xF0) >> 4) * 100)
-                + (((ip_and_stuff[7]! & 0x0F) >> 0) * 10)
-                + (((ip_and_stuff[8]! & 0xF0) >> 4) * 1)
-            : ITOT_OVER_IPV4_DEFAULT_PORT
-            ;
-        const tset: number = (octets.length >= RFC_1277_PREFIX.length + 1 + 6 + 5)
-            ? (((ip_and_stuff[8]! & 0x0F) >> 0) * 10000)
-                + (((ip_and_stuff[9]! & 0xF0) >> 4) * 1000)
-                + (((ip_and_stuff[9]! & 0x0F) >> 0) * 100)
-                + (((ip_and_stuff[10]! & 0xF0) >> 4) * 10)
-                + (((ip_and_stuff[10]! & 0x0F) >> 0) * 1)
-            : DEFAULT_ITOT_TRANSPORT_SET
-            ;
-        // let port: u16 = port.try_into().unwrap_or(0);
-        // let tset: u16 = tset.try_into().unwrap_or(DEFAULT_ITOT_TRANSPORT_SET);
-        if (ip) {
-            const net_prefix = octets[5]!.toString(16).padStart(2, "0");
-            let out = `TELEX+00728722+RFC-1006+${net_prefix}+${ip.join(".")}`;
-            if (port !== ITOT_OVER_IPV4_DEFAULT_PORT || tset !== DEFAULT_ITOT_TRANSPORT_SET) {
-                out += `+${port}`;
-                if (tset !== DEFAULT_ITOT_TRANSPORT_SET) {
-                    out += `+${tset}`;
-                }
-            }
-            return out;
+        const socket = naddr.getRfc1277Socket();
+        if (!socket) {
+            return naddr.toNSString();
         }
+        const [network, ip, port, tset] = socket;
+        const net_prefix = network.toString(16).padStart(2, "0");
+        let out = `TELEX+00728722+RFC-1006+${net_prefix}+${ip.join(".")}`;
+        if (port !== ITOT_OVER_IPV4_DEFAULT_PORT || tset !== DEFAULT_ITOT_TRANSPORT_SET) {
+            out += `+${port}`;
+            if (tset !== DEFAULT_ITOT_TRANSPORT_SET) {
+                out += `+${tset}`;
+            }
+        }
+        return out;
     }
     const info: X213NetworkAddressInfo | undefined = naddr.getNetworkTypeInfo();
     const idi_digits = naddr.idiDigits();
@@ -175,7 +152,7 @@ export function fmt_naddr(
         (info.network_type === "url")
         || (is_non_standard && only_standard)
         || is_group_afi(naddr.afi());
-    if (cant_display) {
+    if (cant_display || !has_valid_bcd(octets, info)) {
         return naddr.toNSString();
     }
     let out = naddr_network_type_to_str(info.network_type) + "+";

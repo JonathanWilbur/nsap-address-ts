@@ -265,6 +265,7 @@ export class X213NetworkAddress {
      * @returns an iterator over the IDI digits, or `undefined` if the AFI is
      *  unrecognized, and therefore, that the NSAP address cannot be parsed,
      *  since the end of the IDI cannot be determined.
+     * @throws {RangeError} During iteration if the IDI contains invalid BCD.
      * @function
      */
     public idiDigits(): IterableIterator<number, void> | undefined {
@@ -285,6 +286,7 @@ export class X213NetworkAddress {
             leading_0_sig,
             is_dsp_decimal && odd_len_idi,
             !addr_type_info.idi_len_exact,
+            !is_dsp_decimal && odd_len_idi,
         );
     }
 
@@ -295,6 +297,7 @@ export class X213NetworkAddress {
      *  unrecognized, and therefore, that the NSAP address cannot be parsed,
      *  since the end of the IDI cannot be determined. Also returns `undefined`
      *  if the DSP syntax is not decimal.
+     * @throws {RangeError} During iteration if the DSP contains invalid BCD.
      * @function
      */
     public dspDigits(): IterableIterator<number, void> | undefined {
@@ -425,7 +428,15 @@ export class X213NetworkAddress {
             return undefined;
         }
         const bcd_buf = new BCDBuffer(dsp);
-        const bcd = Array.from(bcd_buf.iter_digits(false, false, false, false));
+        let bcd: number[];
+        try {
+            bcd = Array.from(bcd_buf.iter_digits(false, false, false, false));
+        } catch (error) {
+            if (error instanceof RangeError) {
+                return undefined;
+            }
+            throw error;
+        }
         if (bcd.length !== expected_digits) {
             return undefined;
         }

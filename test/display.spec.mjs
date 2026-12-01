@@ -132,6 +132,55 @@ describe("X213NetworkAddress.toString()", () => {
         }
     });
 
+    it("should use NS syntax for invalid BCD in IDIs and decimal DSPs", () => {
+        const cases = [
+            [0x38, 0x8A, 0x01, 0x23], // Non-decimal digit in DCC IDI.
+            [0x38, 0x8F, 0x01, 0x23], // Early padding in DCC IDI.
+            [0x38, 0x84, 0x0F, 0x12], // Early padding in shared IDI/DSP octet.
+            [0x48, 0xA0],             // Non-decimal digit in local decimal DSP.
+            [0x48, 0x1F, 0x20],       // Early padding in decimal DSP.
+            [0x48, 0xF1],             // Padding in the high nybble.
+            [0x39, 0x84, 0x00, 0x12], // Invalid padding after a binary DCC IDI.
+        ];
+        for (const bytes of cases) {
+            const addr = new X213NetworkAddress(new Uint8Array(bytes));
+            for (const text of [addr.toString(), addr.toRfc1278String()]) {
+                assert.equal(text, addr.toNSString());
+                const parsed = X213NetworkAddress.fromString(text);
+                assert.notEqual(typeof parsed, "string", `Error was ${parsed}`);
+                assert.deepEqual(parsed.bytes, addr.bytes);
+            }
+        }
+    });
+
+    it("should use NS syntax for malformed RFC 1277 socket encodings", () => {
+        const prefix = [0x54, 0x00, 0x72, 0x87, 0x22, 0x03];
+        const ip = [0x01, 0x00, 0x00, 0x00, 0x00, 0x06]; // 10.0.0.6
+        const cases = [
+            [0x0F, 0, 0, 0, 0, 6],              // Invalid BCD in IPv4.
+            [0x25, 0x60, 0, 0, 0, 6],           // IPv4 octet 256.
+            [...ip, 0x99, 0x99, 0x9F],          // Port 99999.
+            [...ip, 0x00, 0x00, 0x99, 0x99, 0x99], // Port 9, transport set 99999.
+            [...ip, 0x00, 0x00, 0x90],          // Missing port padding.
+            [...ip, 0x1F, 0x00, 0x0F],          // Early port padding.
+            [...ip, 0x00, 0x00, 0x9F, 0x00, 0x02], // Early transport-set padding.
+            ip.slice(0, 5),                      // Truncated IPv4.
+            [...ip, 0],                          // Partial port.
+            [...ip, 0, 0],                       // Partial port.
+            [...ip, 0, 0, 0x90, 0],              // Partial transport set.
+            [...ip, 0, 0, 0x90, 0, 2, 0],        // Extra trailing byte.
+        ];
+        for (const dsp of cases) {
+            const addr = new X213NetworkAddress(new Uint8Array([...prefix, ...dsp]));
+            for (const text of [addr.toString(), addr.toRfc1278String()]) {
+                assert.equal(text, addr.toNSString(), `DSP: ${dsp}`);
+                const parsed = X213NetworkAddress.fromString(text);
+                assert.notEqual(typeof parsed, "string", `Error was ${parsed}`);
+                assert.deepEqual(parsed.bytes, addr.bytes);
+            }
+        }
+    });
+
     it("should include port 102 when displaying RFC-1006 with non-default tset", () => {
         const udp = X213NetworkAddress.fromSocketAddress(0x03, [10, 0, 0, 6], 102, 2);
         assert.equal(udp.toString(), "TELEX+00728722+RFC-1006+03+10.0.0.6+102+2");

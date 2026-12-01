@@ -102,4 +102,19 @@ describe("BCDBuffer", () => {
         assert.throws(() => bcd.push_byte(0xAA), /BCD buffer is full/);
         assert.equal(bcd.as_ref()[19], 0x1F);
     });
+
+    it("should reject invalid digits and non-terminal padding during iteration", () => {
+        for (const bytes of [
+            [0xA0],       // Invalid high nybble.
+            [0x1E],       // Invalid low nybble.
+            [0xF0],       // Padding in the high nybble.
+            [0x1F, 0x23], // Padding before the last nybble.
+        ]) {
+            const bcd = new BCDBuffer(new Uint8Array(bytes));
+            assert.throws(() => Array.from(bcd.iter_digits(false, false, false, false)), RangeError);
+        }
+        const padded = new BCDBuffer(new Uint8Array([0x12, 0x3F]));
+        assert.deepEqual(Array.from(padded.iter_digits(false, false, false, false)), [1, 2, 3]);
+        assert.throws(() => Array.from(padded.iter_digits(false, false, false, false, false)), RangeError);
+    });
 });

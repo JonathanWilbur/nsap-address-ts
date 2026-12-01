@@ -115,6 +115,10 @@ IDE. I think about six unit tests related to parsing were written exclusively by
 AI. I don't know what you would consider this, but I would say this module
 counts as "not written by AI" overall.
 
+**UPDATE**: I had AI do a code review of this module and it found about 30
+bugs. I had it fix them (after thoroughly reviewing each), and so I'm not
+sure this can count as human-written anymore.
+
 ## Deviations from IETF RFC 1278
 
 - `ICP` and `IND` AFIs recognized in the `<afi>-<idi>-<dsp>` syntax
