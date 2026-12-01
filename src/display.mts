@@ -11,7 +11,6 @@ import { local_iso_iec_646_byte_to_char } from "./isoiec646.mjs";
 import type {
     X213NetworkAddress,
     X213NetworkAddressType,
-    Ipv4Address,
 } from "./types.mjs";
 import { uint8ArrayCompare } from "./utils.mjs";
 
