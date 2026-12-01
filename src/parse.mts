@@ -27,6 +27,13 @@ export type ParseResult = X213NetworkAddress | NSAPAddressParseError;
 /** Maximum NSAP length, except for X.519 URL addresses. */
 const MAX_NSAP_LENGTH = 20;
 
+/**
+ * Minimum NSAP string length (I think)
+ * 
+ * Valid example: a two digit AFI, "+", and a single IDI digit
+ */
+const MIN_NSAP_STRING_LENGTH = 4;
+
 /** Validate that string is a hexadecimal string and shorter than `max_len` */
 function validate_hexstring(s: string, max_len: number): boolean {
     return (
@@ -573,8 +580,7 @@ function parse_ecma117_decimal_dsp(
  * @function
  */
 export function parse_nsap(s: string, only_standard: boolean = false): ParseResult {
-    // The shortest dotted-decimal network address is NS+0.0.
-    if (s.length < 6) {
+    if (s.length < MIN_NSAP_STRING_LENGTH) {
         return "malformed";
     }
     const parts = s.split('+');
