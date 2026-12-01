@@ -193,7 +193,7 @@ function naddr_str_to_afi(
     standard_only: boolean = false,
 ): AFI | undefined {
     if (s === AFI_STR_URL) {
-        return AFI_URL;
+        return standard_only ? undefined : AFI_URL;
     }
     if (
         standard_only
@@ -631,7 +631,7 @@ export function parse_nsap(s: string, only_standard: boolean = false): ParseResu
             }
         }
     };
-    const maybe_afi = naddr_str_to_afi(first_part, second_part.startsWith("0"), syntax);
+    const maybe_afi = naddr_str_to_afi(first_part, second_part.startsWith("0"), syntax, only_standard);
     if (!maybe_afi) {
         // Otherwise, assume it is <idp> "+" <hexstring>
         if (parts.length !== 2) {

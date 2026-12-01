@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert";
 import X213NetworkAddress from "../dist/types.mjs";
+import { parse_nsap } from "../dist/parse.mjs";
 import { AFI_E163_DEC_LEADING_NON_ZERO, AFI_IANA_ICP_BIN, AFI_ISO_DCC_BIN, AFI_E163_DEC_LEADING_ZERO } from "../dist/data.mjs";
 
 describe("parsing", () => {
@@ -310,6 +311,38 @@ describe("parsing", () => {
         const urlEncoded = new TextEncoder().encode("https://asdf.com");
         assert.notEqual(typeof addr, "string", `Error was ${addr}`);
         assert.deepEqual(addr.bytes, new Uint8Array([0xFF, 0x00, 0x01, ...urlEncoded]));
+    });
+
+    it("should reject non-standard names only in strict RFC 1278 mode", () => {
+        const inputs = [
+            "ICP+0001+d1234",             // IANA ICP, decimal DSP
+            "ICP+0001+x1234",             // IANA ICP, binary DSP
+            "IND+123456+d7890",           // ITU-T IND, decimal DSP
+            "IND+123456+x7890",           // ITU-T IND, binary DSP
+            "URL+0001+https://asdf.com",  // X.519 URL form
+            "IP4+127.0.0.1",              // Non-standard IPv4 shorthand
+        ];
+        for (const input of inputs) {
+            const normal = parse_nsap(input);
+            assert.notEqual(typeof normal, "string", `Error for ${input}: ${normal}`);
+            assert.equal(typeof parse_nsap(input, true), "string", `Strict mode accepted ${input}`);
+
+            // NS+ is an RFC 1278 syntax even when its bytes use a newer AFI.
+            const raw = parse_nsap(normal.toNSString(), true);
+            assert.notEqual(typeof raw, "string", `Error for ${normal.toNSString()}: ${raw}`);
+            assert.deepEqual(raw.bytes, normal.bytes);
+        }
+
+        // Non-standard AFI names are rejected even without a DSP.
+        for (const input of ["ICP+0001", "IND+123456", "URL+0001"]) {
+            assert.equal(typeof parse_nsap(input, true), "string", `Strict mode accepted ${input}`);
+        }
+        assert.equal(typeof parse_nsap("IP6+::1", true), "string");
+
+        // Standard named syntax and numeric IDP syntax still work in strict mode.
+        for (const input of ["X121+234219200300", "340001+1234"]) {
+            assert.notEqual(typeof parse_nsap(input, true), "string", `Strict mode rejected ${input}`);
+        }
     });
 
     it("should parse the non-standard IP4 syntax", () => {
