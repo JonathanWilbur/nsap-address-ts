@@ -39,12 +39,10 @@ function concat_octets(...parts: Uint8Array[]): Uint8Array {
 /** Maximum NSAP length, except for X.519 URL addresses. */
 const MAX_NSAP_LENGTH = 20;
 
-/**
- * Minimum NSAP string length (I think)
- * 
- * Valid example: a two digit AFI, "+", and a single IDI digit
- */
-const MIN_NSAP_STRING_LENGTH = 4;
+/** The shortest X.213 RPF is a two-character Local decimal AFI. */
+const MIN_NSAP_STRING_LENGTH = 2;
+/** RFC 1278 forms require more than a standalone two-character AFI. */
+const MIN_RFC1278_STRING_LENGTH = 4;
 
 /** Validate that string is a hexadecimal string and shorter than `max_len` */
 function validate_hexstring(s: string, max_len: number): boolean {
@@ -150,10 +148,12 @@ function decode_idp_only(s: string): X213NetworkAddress | NSAPAddressParseError 
         return "unrecognized_afi";
     }
     const idi_len_digits = schema.max_idi_len_digits;
+    // X.213 A.5.2.2 permits an absent DSP only for decimal AFIs.
     if (
         idi.length > idi_len_digits
         || (idi_len_digits > 0 && idi.length === 0)
         || (schema.idi_len_exact && idi.length !== idi_len_digits)
+        || schema.dsp_syntax !== "decimal"
     ) {
         return "malformed";
     }
@@ -591,7 +591,10 @@ function parse_ecma117_decimal_dsp(
  * @function
  */
 export function parse_nsap(s: string, only_standard: boolean = false): ParseResult {
-    if (s.length < MIN_NSAP_STRING_LENGTH) {
+    if (
+        s.length < MIN_NSAP_STRING_LENGTH
+        || (only_standard && s.length < MIN_RFC1278_STRING_LENGTH)
+    ) {
         return "malformed";
     }
     const parts = s.split('+');
@@ -710,9 +713,6 @@ export function parse_nsap(s: string, only_standard: boolean = false): ParseResu
         bcd_buf.push_nybble(0x0F);
     }
     if (typeof third_part === "undefined") {
-        if (bcd_buf.len_in_bytes() < 2) {
-            return "malformed";
-        }
         return new X213NetworkAddress(bcd_buf.as_ref());
     }
     if (syntax === "iso646") {

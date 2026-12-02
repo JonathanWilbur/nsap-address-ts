@@ -8,10 +8,10 @@ import type { AFI, Rfc1277TransportSet, DSPSyntax, X213NetworkAddressType } from
 export const DEFAULT_ITOT_TRANSPORT_SET: Rfc1277TransportSet = 1;
 
 /**
- * The AFI is mandatory. The IDI may be zero bytes (in the case of Local IDI),
- * and the DSP (presumably) MUST be present.
+ * A Local decimal address may consist solely of its AFI: its IDI is null and
+ * its DSP may be absent.
  */
-export const SMALLEST_VALID_NSAP_ADDR: number = 2;
+export const SMALLEST_VALID_NSAP_ADDR: number = 1;
 
 /**
  * The URL AFI defined in ITU-T Recommendation X.519 (2019).

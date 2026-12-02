@@ -58,6 +58,48 @@ describe("parsing", () => {
         assert.deepEqual(addr.bytes, new Uint8Array([0x36, 0x00, 0x23, 0x42, 0x19, 0x20, 0x03, 0x00]));
     });
 
+    it("should support Local decimal addresses consisting only of an AFI", () => {
+        for (const [input, afi] of [
+            ["48", 0x48],       // X.213 RPF: individual Local decimal AFI.
+            ["C6", 0xC6],       // X.213 RPF: group Local decimal AFI.
+            ["LOCAL+", 0x48],   // Library extension: named form with a null IDI.
+            ["NS+48", 0x48],    // RFC 1278 concrete binary form.
+            ["NS+C6", 0xC6],    // RFC 1278 concrete binary group form.
+        ]) {
+            const addr = X213NetworkAddress.fromString(input);
+            assert.notEqual(typeof addr, "string", `Error for ${input}: ${addr}`);
+            assert.deepEqual(addr.bytes, new Uint8Array([afi]));
+            assert.deepEqual(Array.from(addr.idiDigits()), []);
+            assert.deepEqual(Array.from(addr.dspDigits()), []);
+            assert.equal(addr.toRfc1278String(), addr.toNSString());
+            const parsed = X213NetworkAddress.fromString(addr.toRfc1278String(), true);
+            assert.notEqual(typeof parsed, "string", `Error was ${parsed}`);
+            assert.deepEqual(parsed.bytes, addr.bytes);
+        }
+        // The standalone RPF is not itself an RFC 1278 network-address form.
+        assert.equal(X213NetworkAddress.fromString("48", true), "malformed");
+        assert.equal(X213NetworkAddress.fromString("C6", true), "malformed");
+    });
+
+    it("should retain short decimal RPFs and reject incomplete Local forms", () => {
+        // X.121 decimal AFI 36 with IDI 1 and no DSP.
+        const addr = X213NetworkAddress.fromString("361");
+        assert.notEqual(typeof addr, "string", `Error was ${addr}`);
+        assert.deepEqual(Array.from(addr.idiDigits()), [1]);
+        assert.equal(X213NetworkAddress.fromString("361", true), "malformed");
+
+        for (const input of [
+            "", "4", "36",       // Incomplete AFI or missing X.121 IDI.
+            "49", "50", "51",    // Individual non-decimal Local AFIs require a DSP.
+            "C7", "C8", "C9",    // Group non-decimal Local AFIs require a DSP.
+            "371", "37123",      // Binary X.121 AFI requires a DSP.
+            "39840", "470001",   // Binary DCC and ICD AFIs require a DSP.
+            "LOCAL++",           // An explicit empty DSP is still malformed.
+        ]) {
+            assert.equal(X213NetworkAddress.fromString(input), "malformed", input);
+        }
+    });
+
     it("should validate IDP-only digits and IDI lengths", () => {
         for (const input of [
             "36hello1world",     // X.121 AFI 36: letters around a digit
