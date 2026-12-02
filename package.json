@@ -1,7 +1,7 @@
 {
   "name": "nsap-address",
   "description": "ITU-T Rec. X.213 Network Service Access Point (NSAP) address parsing and printing",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "author": {
     "name": "Jonathan M. Wilbur",
     "email": "jonathan@wilbur.space",
